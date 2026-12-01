@@ -1,5 +1,17 @@
+#https://login.gupy.io/candidates/signin
+guilhermealmajid@gmail.com
+Lga21128080$$
+
+#https://www.linkedin.com/login/pt/?trk=guest_homepage-basic_nav-header-signin&lipi=urn%3Ali%3Apage%3Ad_homepage-guest-home_jsbeacon%3Bor7mF39XQD%2B6SvURBkgPig%3D%3D
+guilhermealmeida0980@gmail.com
+nossoamor
+
+
 #Contas Email
 suportegca@gmail.com
+nosso_amor
+
+guilhermealmeida0980@gmail.com
 nosso_amor
 
 guilhermecalmeida@outlook.com
@@ -16,6 +28,9 @@ lga220809
 
 laylaguilherme220809@gmail.com
 Lg21128080$
+
+silvanacavalcantemedeiros@gmail.com
+Lga21128080
 
 #Camera Yoosee
 ativacaoulamg@gmail.com
