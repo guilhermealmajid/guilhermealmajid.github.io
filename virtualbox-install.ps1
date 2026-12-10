@@ -1,4 +1,4 @@
-﻿# VirtualBox + Extension Pack installer
+# VirtualBox + Extension Pack installer
 # Compatible with Windows PowerShell 5.1 and PowerShell 7+
 # Intended for remote execution:
 # irm https://lgafortech.com.br/virtualbox-install.ps1 | iex
@@ -13,7 +13,6 @@ $VCRedistId   = "Microsoft.VCRedist.2015+.x64"
 
 $WorkDir    = Join-Path $env:TEMP "VirtualBox-WebInstall"
 $ExtPackFile = Join-Path $WorkDir "Oracle_VirtualBox_Extension_Pack.vbox-extpack"
-$StdinFile   = Join-Path $WorkDir "license-input.txt"
 $LogFile     = Join-Path $WorkDir "install.log"
 
 $TranscriptStarted = $false
@@ -51,7 +50,14 @@ function Invoke-WingetInstall {
     & winget.exe @wingetArgs
     $exitCode = $LASTEXITCODE
 
-    # 0 = sucesso; 3010 = sucesso, reinicialização necessária.
+    # 0 = sucesso; 3010 = sucesso com reinicialização necessária.
+    # 0x8A15002B (-1978335189) = pacote já instalado e sem atualização aplicável.
+    # Nesse caso, não há falha: o componente já está presente no Windows.
+    if ($exitCode -eq -1978335189) {
+        Write-Host "$Description já está instalado e não há atualização disponível. Continuando." -ForegroundColor Green
+        return
+    }
+
     if ($exitCode -notin @(0, 3010)) {
         throw "$Description falhou. Código de saída do Winget: $exitCode"
     }
@@ -181,8 +187,6 @@ try {
     }
 
     # Envia literalmente "y" seguido de Enter para o prompt de licença.
-    [IO.File]::WriteAllText($StdinFile, "y`r`n", [Text.Encoding]::ASCII)
-
     Write-Host "Aceitando a licença PUEL com y + Enter..." -ForegroundColor Yellow
 
     # .NET Process é usado aqui para redirecionar stdin também no Windows
@@ -226,7 +230,7 @@ try {
         throw "O Extension Pack $Version não foi confirmado na listagem do VirtualBox."
     }
 
-    Remove-Item -LiteralPath $ExtPackFile, $StdinFile -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $ExtPackFile -Force -ErrorAction SilentlyContinue
 
     Write-Host "`nInstalação concluída com sucesso!" -ForegroundColor Green
     Write-Host "VirtualBox: $versionOutput" -ForegroundColor Green
