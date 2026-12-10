@@ -1,134 +1,247 @@
-﻿#requires -Version 5.1
-#requires -RunAsAdministrator
+﻿# VirtualBox + Extension Pack installer
+# Compatible with Windows PowerShell 5.1 and PowerShell 7+
+# Intended for remote execution:
+# irm https://lgafortech.com.br/virtualbox-install.ps1 | iex
+
 $ErrorActionPreference = "Stop"
 
-$Id = "Oracle.VirtualBox"
-$VcId = "Microsoft.VCRedist.2015+.x64"
-$TempDir = Join-Path $env:TEMP "VirtualBox-WebInstall"
-$File = Join-Path $TempDir "Oracle_VirtualBox_Extension_Pack.vbox-extpack"
-$InputFile = Join-Path $TempDir "license-input.txt"
-$LogFile = Join-Path $TempDir "install.log"
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+$VirtualBoxId = "Oracle.VirtualBox"
+$VCRedistId   = "Microsoft.VCRedist.2015+.x64"
 
-New-Item -ItemType Directory -Path $TempDir -Force | Out-Null
-Start-Transcript -Path $LogFile -Append | Out-Null
+$WorkDir    = Join-Path $env:TEMP "VirtualBox-WebInstall"
+$ExtPackFile = Join-Path $WorkDir "Oracle_VirtualBox_Extension_Pack.vbox-extpack"
+$StdinFile   = Join-Path $WorkDir "license-input.txt"
+$LogFile     = Join-Path $WorkDir "install.log"
 
-function Invoke-Winget {
+$TranscriptStarted = $false
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+function Write-Step {
+    param([Parameter(Mandatory)][string]$Message)
+    Write-Host "`n=== $Message ===" -ForegroundColor Cyan
+}
+
+function Test-Administrator {
+    $identity  = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+    return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Invoke-WingetInstall {
     param(
-        [Parameter(Mandatory)][string[]]$Arguments,
-        [Parameter(Mandatory)][string]$Step
+        [Parameter(Mandatory)][string]$PackageId,
+        [Parameter(Mandatory)][string]$Description
     )
 
-    & winget @Arguments
-    $code = $LASTEXITCODE
+    $wingetArgs = @(
+        "install",
+        "--id", $PackageId,
+        "--exact",
+        "--silent",
+        "--accept-package-agreements",
+        "--accept-source-agreements"
+    )
 
-    # Winget/MSI may request a reboot after a successful installation.
-    if ($code -notin @(0, 3010)) {
-        throw "$Step falhou. Código de saída: $code"
+    Write-Host "Executando: winget $($wingetArgs -join ' ')" -ForegroundColor DarkGray
+    & winget.exe @wingetArgs
+    $exitCode = $LASTEXITCODE
+
+    # 0 = sucesso; 3010 = sucesso, reinicialização necessária.
+    if ($exitCode -notin @(0, 3010)) {
+        throw "$Description falhou. Código de saída do Winget: $exitCode"
+    }
+
+    if ($exitCode -eq 3010) {
+        Write-Warning "$Description foi instalada, mas o Windows solicitou reinicialização."
     }
 }
 
-try {
-    Write-Host "`n[1/5] Verificando Winget..." -ForegroundColor Cyan
-    if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
-        throw "Winget não encontrado. Atualize/instale o App Installer pela Microsoft Store."
-    }
+function Find-VBoxManage {
+    $knownPaths = @(
+        (Join-Path $env:ProgramFiles "Oracle\VirtualBox\VBoxManage.exe"),
+        (Join-Path ${env:ProgramFiles(x86)} "Oracle\VirtualBox\VBoxManage.exe")
+    )
 
-    Write-Host "`n[2/5] Instalando dependência Microsoft Visual C++..." -ForegroundColor Cyan
-    Invoke-Winget -Arguments @(
-        "install", "--id", $VcId, "-e", "--silent",
-        "--accept-package-agreements", "--accept-source-agreements"
-    ) -Step "Instalação do Visual C++ Redistributable"
-
-    Write-Host "`n[3/5] Instalando/atualizando Oracle VirtualBox..." -ForegroundColor Cyan
-    Invoke-Winget -Arguments @(
-        "install", "--id", $Id, "-e", "--silent",
-        "--accept-package-agreements", "--accept-source-agreements"
-    ) -Step "Instalação do VirtualBox"
-
-    Write-Host "`nLocalizando VBoxManage..." -ForegroundColor Cyan
-    $VBox = Join-Path $env:ProgramFiles "Oracle\VirtualBox\VBoxManage.exe"
-
-    if (-not (Test-Path $VBox)) {
-        $candidateRoots = @(
-            (Join-Path $env:ProgramFiles "Oracle"),
-            (Join-Path ${env:ProgramFiles(x86)} "Oracle")
-        ) | Where-Object { $_ -and (Test-Path $_) }
-
-        $found = foreach ($root in $candidateRoots) {
-            Get-ChildItem -Path $root -Filter "VBoxManage.exe" -File -Recurse -ErrorAction SilentlyContinue
-        } | Select-Object -First 1
-
-        if ($found) {
-            $VBox = $found.FullName
+    foreach ($path in $knownPaths) {
+        if ($path -and (Test-Path -LiteralPath $path -PathType Leaf)) {
+            return $path
         }
     }
 
-    if (-not (Test-Path $VBox)) {
-        throw "VBoxManage.exe não foi encontrado após a instalação."
+    $searchRoots = @(
+        (Join-Path $env:ProgramFiles "Oracle"),
+        (Join-Path ${env:ProgramFiles(x86)} "Oracle")
+    )
+
+    foreach ($root in $searchRoots) {
+        if ($root -and (Test-Path -LiteralPath $root -PathType Container)) {
+            $match = Get-ChildItem -LiteralPath $root `
+                -Filter "VBoxManage.exe" `
+                -File `
+                -Recurse `
+                -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+
+            if ($match) {
+                return $match.FullName
+            }
+        }
     }
 
-    $GUI = Join-Path (Split-Path $VBox) "VirtualBox.exe"
-    if (-not (Test-Path $GUI)) {
-        throw "VirtualBox.exe não foi encontrado em $(Split-Path $VBox)."
+    return $null
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+try {
+    if (-not (Test-Administrator)) {
+        throw "Abra o PowerShell como Administrador e execute novamente."
     }
 
-    $Info = (& $VBox --version 2>&1 | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or -not $Info) {
-        throw "Não foi possível consultar a versão do VirtualBox."
+    New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null
+    Start-Transcript -Path $LogFile -Append | Out-Null
+    $TranscriptStarted = $true
+
+    Write-Host "Instalador remoto do Oracle VirtualBox" -ForegroundColor Green
+    Write-Host "Log: $LogFile" -ForegroundColor DarkGray
+
+    Write-Step "1/5 - Verificando requisitos"
+
+    $wingetCommand = Get-Command "winget.exe" -ErrorAction SilentlyContinue
+    if (-not $wingetCommand) {
+        throw "Winget não encontrado. Instale/atualize o App Installer pela Microsoft Store."
     }
 
-    # VBoxManage --version returns e.g. 7.1.6r167084.
-    $Version = [regex]::Match($Info, '^\d+\.\d+\.\d+').Value
+    # TLS 1.2 para compatibilidade com Windows PowerShell 5.1.
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    }
+    catch {
+        Write-Warning "Não foi possível ajustar TLS 1.2 explicitamente: $($_.Exception.Message)"
+    }
+
+    Write-Step "2/5 - Instalando Microsoft Visual C++ Redistributable"
+    Invoke-WingetInstall -PackageId $VCRedistId -Description "Microsoft Visual C++ Redistributable"
+
+    Write-Step "3/5 - Instalando Oracle VirtualBox"
+    Invoke-WingetInstall -PackageId $VirtualBoxId -Description "Oracle VirtualBox"
+
+    Write-Host "`nLocalizando VBoxManage.exe..." -ForegroundColor Cyan
+    $VBoxManage = Find-VBoxManage
+
+    if (-not $VBoxManage) {
+        throw "VBoxManage.exe não foi encontrado. Verifique a instalação do VirtualBox e se há reinicialização pendente."
+    }
+
+    $VirtualBoxExe = Join-Path (Split-Path -Parent $VBoxManage) "VirtualBox.exe"
+    if (-not (Test-Path -LiteralPath $VirtualBoxExe -PathType Leaf)) {
+        throw "VirtualBox.exe não foi encontrado em: $(Split-Path -Parent $VBoxManage)"
+    }
+
+    $versionOutput = (& $VBoxManage --version 2>&1 | Out-String).Trim()
+    $versionExitCode = $LASTEXITCODE
+
+    if ($versionExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($versionOutput)) {
+        throw "Não foi possível consultar a versão do VirtualBox. Saída: $versionOutput"
+    }
+
+    # Exemplo: 7.1.6r167084 -> 7.1.6
+    $Version = [regex]::Match($versionOutput, '^\d+\.\d+\.\d+').Value
     if (-not $Version) {
-        throw "Não foi possível interpretar a versão: $Info"
+        throw "Não foi possível interpretar a versão retornada pelo VBoxManage: $versionOutput"
     }
 
-    Write-Host "VirtualBox instalado: $Info" -ForegroundColor Green
+    Write-Host "VirtualBox detectado: $versionOutput" -ForegroundColor Green
 
-    Write-Host "`n[4/5] Baixando Extension Pack $Version..." -ForegroundColor Cyan
-    $Url = "https://download.virtualbox.org/virtualbox/$Version/Oracle_VirtualBox_Extension_Pack-$Version.vbox-extpack"
-    Invoke-WebRequest -Uri $Url -OutFile $File
+    Write-Step "4/5 - Baixando e instalando Extension Pack $Version"
 
-    if (-not (Test-Path $File) -or (Get-Item $File).Length -lt 1MB) {
-        throw "Download do Extension Pack incompleto ou inválido."
+    $ExtensionPackUrl = "https://download.virtualbox.org/virtualbox/$Version/Oracle_VirtualBox_Extension_Pack-$Version.vbox-extpack"
+
+    if (Test-Path -LiteralPath $ExtPackFile) {
+        Remove-Item -LiteralPath $ExtPackFile -Force
     }
 
-    Write-Host "`nEnviando 'y' + Enter para aceitar a licença PUEL..." -ForegroundColor Yellow
-    [System.IO.File]::WriteAllText($InputFile, "y`r`n", [System.Text.Encoding]::ASCII)
+    Invoke-WebRequest -Uri $ExtensionPackUrl `
+        -OutFile $ExtPackFile `
+        -UseBasicParsing
 
-    $install = Start-Process -FilePath $VBox `
-        -ArgumentList @("extpack", "install", "--replace", "`"$File`"") `
-        -RedirectStandardInput $InputFile `
-        -NoNewWindow -Wait -PassThru
-
-    if ($install.ExitCode -ne 0) {
-        throw "Instalação do Extension Pack falhou. Código: $($install.ExitCode)"
+    if (-not (Test-Path -LiteralPath $ExtPackFile -PathType Leaf)) {
+        throw "O arquivo do Extension Pack não foi criado."
     }
 
-    Write-Host "`n[5/5] Conferindo Extension Pack..." -ForegroundColor Cyan
-    $packs = & $VBox list extpacks 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        throw "Não foi possível consultar os Extension Packs."
+    $downloadedFile = Get-Item -LiteralPath $ExtPackFile
+    if ($downloadedFile.Length -lt 1MB) {
+        throw "Download do Extension Pack incompleto ou inválido ($($downloadedFile.Length) bytes)."
     }
 
-    $packs | ForEach-Object { Write-Host $_ }
+    # Envia literalmente "y" seguido de Enter para o prompt de licença.
+    [IO.File]::WriteAllText($StdinFile, "y`r`n", [Text.Encoding]::ASCII)
 
-    if ($packs -notmatch [regex]::Escape($Version)) {
-        throw "A versão $Version do Extension Pack não foi confirmada na listagem."
+    Write-Host "Aceitando a licença PUEL com y + Enter..." -ForegroundColor Yellow
+
+    # .NET Process é usado aqui para redirecionar stdin também no Windows
+    # PowerShell 5.1 (Start-Process não oferece esse parâmetro em todas as versões).
+    $processInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $processInfo.FileName = $VBoxManage
+    $processInfo.Arguments = 'extpack install --replace "' + $ExtPackFile + '"'
+    $processInfo.UseShellExecute = $false
+    $processInfo.RedirectStandardInput = $true
+    $processInfo.CreateNoWindow = $false
+
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $processInfo
+
+    if (-not $process.Start()) {
+        throw "Não foi possível iniciar o instalador do Extension Pack."
     }
 
-    Remove-Item $File, $InputFile -Force -ErrorAction SilentlyContinue
+    # Entrega y + Enter ao prompt de licença e fecha a entrada padrão.
+    $process.StandardInput.WriteLine("y")
+    $process.StandardInput.Close()
+    $process.WaitForExit()
 
-    Write-Host "`nInstalação concluída. Abrindo VirtualBox..." -ForegroundColor Green
-    Start-Process -FilePath $GUI
+    if ($process.ExitCode -ne 0) {
+        throw "A instalação do Extension Pack falhou. Código de saída: $($process.ExitCode)"
+    }
 
-    Write-Host "Log salvo em: $LogFile" -ForegroundColor DarkGray
+    Write-Step "5/5 - Validando instalação"
+
+    $extensionPacks = & $VBoxManage list extpacks 2>&1
+    $listExitCode = $LASTEXITCODE
+
+    if ($listExitCode -ne 0) {
+        throw "Não foi possível consultar os Extension Packs instalados."
+    }
+
+    $extensionPacks | ForEach-Object { Write-Host $_ }
+
+    $packText = $extensionPacks -join "`n"
+    if ($packText -notmatch [regex]::Escape($Version)) {
+        throw "O Extension Pack $Version não foi confirmado na listagem do VirtualBox."
+    }
+
+    Remove-Item -LiteralPath $ExtPackFile, $StdinFile -Force -ErrorAction SilentlyContinue
+
+    Write-Host "`nInstalação concluída com sucesso!" -ForegroundColor Green
+    Write-Host "VirtualBox: $versionOutput" -ForegroundColor Green
+    Write-Host "Extension Pack: $Version" -ForegroundColor Green
+    Write-Host "Abrindo VirtualBox..." -ForegroundColor Cyan
+
+    Start-Process -FilePath $VirtualBoxExe
 }
 catch {
     Write-Host "`nERRO: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host "Log: $LogFile" -ForegroundColor Yellow
+    Write-Host "Consulte o log: $LogFile" -ForegroundColor Yellow
     throw
 }
 finally {
-    Stop-Transcript | Out-Null
+    if ($TranscriptStarted) {
+        Stop-Transcript | Out-Null
+    }
 }
