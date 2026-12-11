@@ -15,6 +15,12 @@ $WorkDir    = Join-Path $env:TEMP "VirtualBox-WebInstall"
 $ExtPackFile = Join-Path $WorkDir "Oracle_VirtualBox_Extension_Pack.vbox-extpack"
 $LogFile     = Join-Path $WorkDir "install.log"
 
+$VmName   = "XP-Campo"
+$DriveId  = "1KFUudOen3oyje3N5pzplyMQqqVW2yCSF"
+$VdiUrl   = "https://drive.usercontent.google.com/download?id=$DriveId&export=download&confirm=t"
+$VmFolder = Join-Path $HOME "VirtualBox VMs"
+$VdiFile  = Join-Path $VmFolder "$VmName\xp.vdi"
+
 $TranscriptStarted = $false
 
 # ---------------------------------------------------------------------------
@@ -102,6 +108,63 @@ function Find-VBoxManage {
     return $null
 }
 
+function Invoke-VBox {
+    & $VBoxManage @args
+    if ($LASTEXITCODE -ne 0) { throw "VBoxManage falhou: $args" }
+}
+
+# Serve para VDI criado pelo VirtualBox ou pelo qemu-img
+function Test-Vdi {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return $false }
+    $header = Get-Content -LiteralPath $Path -TotalCount 1
+    return [bool]($header -match "Disk Image >>>")
+}
+
+function Install-XpVm {
+    New-Item -ItemType Directory -Path (Split-Path -Parent $VdiFile) -Force | Out-Null
+
+    if ((& $VBoxManage list runningvms) -match "`"$VmName`"") {
+        Write-Host "A VM $VmName ja esta em execucao." -ForegroundColor Green
+        return
+    }
+
+    # VDI: usa o que ja existe, senao baixa (retoma download interrompido)
+    if (Test-Vdi $VdiFile) {
+        Write-Host "VDI ja baixado: $VdiFile" -ForegroundColor Green
+    }
+    else {
+        $part = "$VdiFile.part"
+        if (Test-Path -LiteralPath $VdiFile) { Remove-Item -LiteralPath $VdiFile -Force }
+
+        Write-Host "Baixando o VDI..."
+        & curl.exe -L --fail --retry 5 -C - -o $part $VdiUrl
+        if ($LASTEXITCODE -ne 0) { throw "Download do VDI falhou. Execute de novo para continuar." }
+
+        if (-not (Test-Vdi $part)) {
+            Remove-Item -LiteralPath $part -Force
+            throw "O arquivo baixado nao e um VDI. Confira o compartilhamento do Drive."
+        }
+        Move-Item -LiteralPath $part -Destination $VdiFile
+    }
+
+    if (-not ((& $VBoxManage list vms) -match "`"$VmName`"")) {
+        Invoke-VBox createvm --name $VmName --ostype WindowsXP --basefolder $VmFolder --register
+        Invoke-VBox modifyvm $VmName --memory 512 --vram 32 --graphicscontroller vboxvga `
+            --ioapic on --usb-ohci on --usb-ehci on --nic1 nat --nic-type1 Am79C973
+    }
+
+    $info = & $VBoxManage showvminfo $VmName --machinereadable
+    if (-not ($info -match '^storagecontrollername\d+="IDE"')) {
+        Invoke-VBox storagectl $VmName --name IDE --add ide --controller PIIX4
+    }
+    if (-not ($info -match '^"IDE-0-0"=".+\.vdi"')) {
+        Invoke-VBox storageattach $VmName --storagectl IDE --port 0 --device 0 --type hdd --medium $VdiFile
+    }
+
+    Invoke-VBox startvm $VmName --type gui
+}
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -117,7 +180,7 @@ try {
     Write-Host "Instalador remoto do Oracle VirtualBox" -ForegroundColor Green
     Write-Host "Log: $LogFile" -ForegroundColor DarkGray
 
-    Write-Step "1/5 - Verificando requisitos"
+    Write-Step "1/6 - Verificando requisitos"
 
     $wingetCommand = Get-Command "winget.exe" -ErrorAction SilentlyContinue
     if (-not $wingetCommand) {
@@ -132,10 +195,10 @@ try {
         Write-Warning "Não foi possível ajustar TLS 1.2 explicitamente: $($_.Exception.Message)"
     }
 
-    Write-Step "2/5 - Instalando Microsoft Visual C++ Redistributable"
+    Write-Step "2/6 - Instalando Microsoft Visual C++ Redistributable"
     Invoke-WingetInstall -PackageId $VCRedistId -Description "Microsoft Visual C++ Redistributable"
 
-    Write-Step "3/5 - Instalando Oracle VirtualBox"
+    Write-Step "3/6 - Instalando Oracle VirtualBox"
     Invoke-WingetInstall -PackageId $VirtualBoxId -Description "Oracle VirtualBox"
 
     Write-Host "`nLocalizando VBoxManage.exe..." -ForegroundColor Cyan
@@ -165,7 +228,7 @@ try {
 
     Write-Host "VirtualBox detectado: $versionOutput" -ForegroundColor Green
 
-    Write-Step "4/5 - Baixando e instalando Extension Pack $Version"
+    Write-Step "4/6 - Baixando e instalando Extension Pack $Version"
 
     $ExtensionPackUrl = "https://download.virtualbox.org/virtualbox/$Version/Oracle_VirtualBox_Extension_Pack-$Version.vbox-extpack"
 
@@ -214,7 +277,7 @@ try {
         throw "A instalação do Extension Pack falhou. Código de saída: $($process.ExitCode)"
     }
 
-    Write-Step "5/5 - Validando instalação"
+    Write-Step "5/6 - Validando instalação"
 
     $extensionPacks = & $VBoxManage list extpacks 2>&1
     $listExitCode = $LASTEXITCODE
@@ -231,6 +294,9 @@ try {
     }
 
     Remove-Item -LiteralPath $ExtPackFile -Force -ErrorAction SilentlyContinue
+
+    Write-Step "6/6 - Preparando e iniciando a VM $VmName"
+    Install-XpVm
 
     Write-Host "`nInstalação concluída com sucesso!" -ForegroundColor Green
     Write-Host "VirtualBox: $versionOutput" -ForegroundColor Green
