@@ -23,6 +23,14 @@ $VdiFile  = Join-Path $VmFolder "$VmName\xp.vdi"
 
 $TranscriptStarted = $false
 
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
+
+$IcoWait = [char]::ConvertFromUtf32(0x23F3)
+$IcoGear = [char]::ConvertFromUtf32(0x2699)
+$IcoDisk = [char]::ConvertFromUtf32(0x1F4BD)
+$IcoPc   = [char]::ConvertFromUtf32(0x1F4BB)
+$IcoGo   = [char]::ConvertFromUtf32(0x1F680)
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -137,7 +145,7 @@ function Install-XpVm {
         $part = "$VdiFile.part"
         if (Test-Path -LiteralPath $VdiFile) { Remove-Item -LiteralPath $VdiFile -Force }
 
-        Write-Host "Baixando o VDI..."
+        Write-Host "BAIXANDO DISCO DO XP... $IcoDisk" -ForegroundColor Cyan
         & curl.exe -L --fail --retry 5 -C - -o $part $VdiUrl
         if ($LASTEXITCODE -ne 0) { throw "Download do VDI falhou. Execute de novo para continuar." }
 
@@ -149,6 +157,7 @@ function Install-XpVm {
     }
 
     if (-not ((& $VBoxManage list vms) -match "`"$VmName`"")) {
+        Write-Host "CRIANDO A VM... $IcoPc" -ForegroundColor Cyan
         Invoke-VBox createvm --name $VmName --ostype WindowsXP --basefolder $VmFolder --register
         Invoke-VBox modifyvm $VmName --memory 512 --vram 32 --graphicscontroller vboxvga `
             --ioapic on --usb-ohci on --usb-ehci on --nic1 nat --nic-type1 Am79C973
@@ -162,12 +171,19 @@ function Install-XpVm {
         Invoke-VBox storageattach $VmName --storagectl IDE --port 0 --device 0 --type hdd --medium $VdiFile
     }
 
+    Write-Host "INICIANDO O XP... $IcoGo" -ForegroundColor Cyan
     Invoke-VBox startvm $VmName --type gui
 }
 
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+$Title = "SCRIPT WINXP VIRTUALBOX R$([char]0x00C1)DIO - Contribui$([char]0x00E7)$([char]0x00E3)o Guilherme Almeida Uberl$([char]0x00E2)ndia"
+$Line  = "=" * ($Title.Length + 4)
+Write-Host "`n$Line" -ForegroundColor Yellow
+Write-Host "  $Title" -ForegroundColor Yellow
+Write-Host "$Line`n" -ForegroundColor Yellow
+
 try {
     if (-not (Test-Administrator)) {
         throw "Abra o PowerShell como Administrador e execute novamente."
@@ -180,7 +196,7 @@ try {
     Write-Host "Instalador remoto do Oracle VirtualBox" -ForegroundColor Green
     Write-Host "Log: $LogFile" -ForegroundColor DarkGray
 
-    Write-Step "1/6 - Verificando requisitos"
+    Write-Step "1/6 - VERIFICANDO REQUISITOS... $IcoWait"
 
     $wingetCommand = Get-Command "winget.exe" -ErrorAction SilentlyContinue
     if (-not $wingetCommand) {
@@ -195,10 +211,10 @@ try {
         Write-Warning "Não foi possível ajustar TLS 1.2 explicitamente: $($_.Exception.Message)"
     }
 
-    Write-Step "2/6 - Instalando Microsoft Visual C++ Redistributable"
+    Write-Step "2/6 - BAIXANDO E INSTALANDO VISUAL C++... $IcoWait"
     Invoke-WingetInstall -PackageId $VCRedistId -Description "Microsoft Visual C++ Redistributable"
 
-    Write-Step "3/6 - Instalando Oracle VirtualBox"
+    Write-Step "3/6 - BAIXANDO E INSTALANDO VIRTUALBOX... $IcoWait"
     Invoke-WingetInstall -PackageId $VirtualBoxId -Description "Oracle VirtualBox"
 
     Write-Host "`nLocalizando VBoxManage.exe..." -ForegroundColor Cyan
@@ -228,7 +244,7 @@ try {
 
     Write-Host "VirtualBox detectado: $versionOutput" -ForegroundColor Green
 
-    Write-Step "4/6 - Baixando e instalando Extension Pack $Version"
+    Write-Step "4/6 - BAIXANDO EXTENSION PACK $Version... $IcoWait"
 
     $ExtensionPackUrl = "https://download.virtualbox.org/virtualbox/$Version/Oracle_VirtualBox_Extension_Pack-$Version.vbox-extpack"
 
@@ -248,6 +264,8 @@ try {
     if ($downloadedFile.Length -lt 1MB) {
         throw "Download do Extension Pack incompleto ou inválido ($($downloadedFile.Length) bytes)."
     }
+
+    Write-Host "INSTALANDO EXTENSION PACK... $IcoGear" -ForegroundColor Cyan
 
     # Envia literalmente "y" seguido de Enter para o prompt de licença.
     Write-Host "Aceitando a licença PUEL com y + Enter..." -ForegroundColor Yellow
@@ -277,7 +295,7 @@ try {
         throw "A instalação do Extension Pack falhou. Código de saída: $($process.ExitCode)"
     }
 
-    Write-Step "5/6 - Validando instalação"
+    Write-Step "5/6 - VALIDANDO INSTALAÇÃO... $IcoWait"
 
     $extensionPacks = & $VBoxManage list extpacks 2>&1
     $listExitCode = $LASTEXITCODE
@@ -295,7 +313,7 @@ try {
 
     Remove-Item -LiteralPath $ExtPackFile -Force -ErrorAction SilentlyContinue
 
-    Write-Step "6/6 - Preparando e iniciando a VM $VmName"
+    Write-Step "6/6 - PREPARANDO A VM $VmName... $IcoPc"
     Install-XpVm
 
     Write-Host "`nInstalação concluída com sucesso!" -ForegroundColor Green
