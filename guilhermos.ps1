@@ -44,7 +44,7 @@ function Test-WinUtilOwnsFileProcess {
         NoProfileLoadTime = "Switch"
         OutputFormat      = "Value"
         PSConsoleFile     = "Value"
-        SettingsFile      = "Value"
+        ConfiguracoesFile      = "Value"
         SSHServerMode     = "Switch"
         STA               = "Switch"
         Version           = "Value"
@@ -58,7 +58,7 @@ function Test-WinUtilOwnsFileProcess {
         config = "Value"; ConfigName = "Value"; CustomPipe = "Value"; ep = "Value"; ex = "Value"
         i = "Switch"; Input = "Value"; In = "Value"; if = "Value"
         Output = "Value"; Out = "Value"; of = "Value"
-        Settings = "Value"; Window = "Value"; w = "Value"; Working = "Value"; wd = "Value"
+        Configuracoes = "Value"; Window = "Value"; w = "Value"; Working = "Value"; wd = "Value"
     }
 
     function Get-WinUtilHostOptionKind {
@@ -134,7 +134,7 @@ if ($Offline) {
 }
 
 if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
-    Write-Host "WinUtil is unable to run on your system. PowerShell execution is restricted by security policies." -ForegroundColor Red
+    Write-Host "O WinUtil nao pode ser executado neste sistema. A execucao do PowerShell esta restrita por politicas de seguranca." -ForegroundColor Red
     $global:LASTEXITCODE = 1
     if ($env:WINUTIL_HEADLESS_CHILD -eq "1" -or $script:WinUtilIsFileProcess) { exit 1 }
     return 1
@@ -178,7 +178,7 @@ if (`$launch.ScriptPath) {
 }
 
 if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Write-Output "WinUtil needs to be run as Administrator. Attempting to relaunch."
+    Write-Output "O WinUtil precisa ser executado como administrador. Tentando reiniciar com permissao elevada."
     $elevationParameters = @{}
     foreach ($parameter in $PSBoundParameters.GetEnumerator()) {
         $elevationParameters[$parameter.Key] = if ($parameter.Value -is [switch]) {
@@ -200,7 +200,7 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
             $elevationCommand = New-WinUtilElevationCommand -ScriptPath $PSCommandPath -Parameters $elevationParameters -Headless
             $elevated = Start-Process $powershellCmd -ArgumentList @("-ExecutionPolicy", "Bypass", "-NoProfile", "-EncodedCommand", $elevationCommand) -Verb RunAs -Wait -PassThru -ErrorAction Stop
         } catch {
-            Write-Host "Elevation was declined or failed: $($_.Exception.Message)" -ForegroundColor Red
+            Write-Host "A elevacao de permissao foi recusada ou falhou: $($_.Exception.Message)" -ForegroundColor Red
             $global:LASTEXITCODE = 1
             if ($script:WinUtilIsFileProcess) { exit 1 }
             return 1
@@ -237,7 +237,7 @@ $sync.JobQueue = [System.Collections.Generic.List[object]]::new()
 # cannot take the slot ahead of the queue.
 $sync.JobHandoff = $false
 # A modal close question must not start a different queued job behind its prompt.
-$sync.JobClosePromptOpen = $false
+$sync.JobFecharPromptOpen = $false
 # Serializes worker-pool startup with recycling and shutdown.
 $sync.RunspacePoolLock = [object]::new()
 # Serializes the speculative and UI-thread taskbar overlay renderers.
@@ -316,7 +316,7 @@ function Add-SelectedAppsMenuItem {
     $sync.selectedAppsstackPanel.Children.Add($selectedAppGrid)
 }
 
-function Close-WinUtilRunspacePool {
+function Fechar-WinUtilRunspacePool {
     <#
         .SYNOPSIS
             Stops anything still running and closes the worker pool
@@ -364,19 +364,19 @@ function Close-WinUtilRunspacePool {
         try {
             $poolState = $pool.RunspacePoolStateInfo.State
             $terminalStates = @(
-                [System.Management.Automation.Runspaces.RunspacePoolState]::Closed,
+                [System.Management.Automation.Runspaces.RunspacePoolState]::Fechard,
                 [System.Management.Automation.Runspaces.RunspacePoolState]::Broken
             )
 
             if (-not $stopped -and $poolState -notin $terminalStates) {
-                # Close and Dispose both wait for an invocation that ignored BeginStop. Hand
+                # Fechar and Dispose both wait for an invocation that ignored BeginStop. Hand
                 # cleanup to the thread pool so the timeout above remains a real upper bound.
                 $cleanupDeferred = $true
                 if ($poolState -ne [System.Management.Automation.Runspaces.RunspacePoolState]::Closing) {
                     Register-WinUtilRunspacePoolCleanup -RunspacePool $pool
                 }
             } elseif ($poolState -notin ($terminalStates + [System.Management.Automation.Runspaces.RunspacePoolState]::Closing)) {
-                $pool.Close()
+                $pool.Fechar()
             }
         } catch {
             # A pool that will not close cleanly must not stop the window from closing
@@ -400,7 +400,7 @@ function Close-WinUtilRunspacePool {
 function Register-WinUtilRunspacePoolCleanup {
     <#
         .SYNOPSIS
-            Closes and disposes a worker pool without blocking the calling thread
+            Fechars and disposes a worker pool without blocking the calling thread
     #>
     param(
         [Parameter(Mandatory)]
@@ -432,7 +432,7 @@ public static class WinUtilRunspacePoolCleanup
 
         try
         {
-            cleanupState.RunspacePool.EndClose(cleanupState.Handle);
+            cleanupState.RunspacePool.EndFechar(cleanupState.Handle);
         }
         catch
         {
@@ -454,7 +454,7 @@ public static class WinUtilRunspacePoolCleanup
 
     $cleanupState = [WinUtilRunspacePoolCleanupState]::new()
     $cleanupState.RunspacePool = $RunspacePool
-    $cleanupState.Handle = $RunspacePool.BeginClose($null, $null)
+    $cleanupState.Handle = $RunspacePool.BeginFechar($null, $null)
     [System.Threading.ThreadPool]::RegisterWaitForSingleObject(
         $cleanupState.Handle.AsyncWaitHandle,
         [WinUtilRunspacePoolCleanup]::Callback,
@@ -949,7 +949,7 @@ function Get-WinUtilDNSBenchmark {
         Benchmarks neutral DNS providers by measuring TCP port 53 latency (RTT in ms) to determine the fastest DNS server.
 
     .PARAMETER TimeoutMs
-        Maximum timeout in milliseconds for each connection test. Default is 1500ms.
+        Maximum timeout in milliseconds for each connection test. Standard is 1500ms.
 
     .OUTPUTS
         Array of PSCustomObjects containing Provider, PrimaryIP, and LatencyMs sorted by lowest latency.
@@ -1987,7 +1987,7 @@ function Initialize-WinUtilRunspacePool {
 
         if ($sync.runspace) {
             # A replacement, not a shutdown
-            Close-WinUtilRunspacePool -Recycle
+            Fechar-WinUtilRunspacePool -Recycle
         }
 
         # Set the maximum number of threads for the RunspacePool to the number of threads on the machine.
@@ -2909,7 +2909,7 @@ C 21.36,47.14 28.67,50.71 30.01,52.63
   }
 }
 
-function Invoke-WinUtilCloseRequest {
+function Invoke-WinUtilFecharRequest {
     <#
         .SYNOPSIS
             Asks what to do about work that is still running when the window is closed
@@ -2934,9 +2934,9 @@ function Invoke-WinUtilCloseRequest {
     )
 
     if (-not $sync.ActiveJob) {
-        $discard = Show-WinUtilJobCloseMessage -Button "YesNo" -Icon "Warning" -Title "Queued operations" -Message "Nothing is running. $QueuedCount queued operation(s) will be discarded.`n`nClose WinUtil anyway?"
+        $discard = Show-WinUtilJobFecharMessage -Button "YesNo" -Icon "Warning" -Title "Queued operations" -Message "Nothing is running. $QueuedCount queued operation(s) will be discarded.`n`nFechar WinUtil anyway?"
         if ("$discard" -ne "Yes") {
-            Write-WinUtilLog -Component "UI" -Message "Close cancelled, $QueuedCount operation(s) are still queued."
+            Write-WinUtilLog -Component "UI" -Message "Fechar cancelled, $QueuedCount operation(s) are still queued."
             return
         }
 
@@ -2944,13 +2944,13 @@ function Invoke-WinUtilCloseRequest {
         # prompt paused handoffs. Closing must ask about that job rather than silently stop it.
         $startedMeanwhile = Stop-WinUtilQueuedWork -OnlyIfIdle
         if ($startedMeanwhile) {
-            Invoke-WinUtilCloseRequest -RunningJob $startedMeanwhile -QueuedCount $sync.JobQueue.Count
+            Invoke-WinUtilFecharRequest -RunningJob $startedMeanwhile -QueuedCount $sync.JobQueue.Count
             return
         }
 
-        Write-WinUtilLog -Component "UI" -Message "Close requested: closing with $QueuedCount queued operation(s) discarded."
-        $sync.ForceClose = $true
-        Request-WinUtilWindowClose
+        Write-WinUtilLog -Component "UI" -Message "Fechar requested: closing with $QueuedCount queued operation(s) discarded."
+        $sync.ForceFechar = $true
+        Request-WinUtilWindowFechar
         return
     }
 
@@ -2958,10 +2958,10 @@ function Invoke-WinUtilCloseRequest {
 
     # The question carries the meaning rather than naming buttons: Windows labels them in its own
     # language, so "Yes" in the text would not match a button reading "Ja".
-    $answer = Show-WinUtilJobCloseMessage -Button "YesNoCancel" -Icon "Warning" -Title "$RunningJob is still running" -Message @"
+    $answer = Show-WinUtilJobFecharMessage -Button "YesNoCancel" -Icon "Warning" -Title "$RunningJob is still running" -Message @"
 $RunningJob has not finished yet.
 $queuedNote
-Close the window and let it finish in the console?
+Fechar the window and let it finish in the console?
 
 WinUtil will exit on its own once it is done. If you do not, it will be
 stopped and everything closes now. Cancel keeps WinUtil open.
@@ -2969,36 +2969,36 @@ stopped and everything closes now. Cancel keeps WinUtil open.
 
     switch ("$answer") {
         "Yes" {
-            Write-WinUtilLog -Component "UI" -Message "Close requested: closing the window, $RunningJob continues in the console."
+            Write-WinUtilLog -Component "UI" -Message "Fechar requested: closing the window, $RunningJob continues in the console."
             $sync.FinishInConsole = $true
-            $sync.ForceClose = $true
+            $sync.ForceFechar = $true
 
             Write-Host ""
             Write-Host "WinUtil's window is closed. $RunningJob is still running here, and this window will close when it finishes." -ForegroundColor Cyan
             Write-Host ""
 
             # Posted rather than closed from inside the handler that is already unwinding
-            Request-WinUtilWindowClose
+            Request-WinUtilWindowFechar
         }
         "No" {
-            Write-WinUtilLog -Component "UI" -Message "Close requested: stopping $RunningJob."
+            Write-WinUtilLog -Component "UI" -Message "Fechar requested: stopping $RunningJob."
             # The job ending must not hand its slot to a queued one while the window closes
             $null = Stop-WinUtilQueuedWork
             Step-WinUtilJob -Status "Stopping $RunningJob" -State "Indeterminate"
-            $sync.ForceClose = $true
+            $sync.ForceFechar = $true
 
-            # Close the window first. The main thread owns pool shutdown after ShowDialog
+            # Fechar the window first. The main thread owns pool shutdown after ShowDialog
             # returns, so the worker can finish its UI-dispatching finally block before the UI
             # runspace is disposed. Waiting for it here would deadlock the dispatcher.
-            Request-WinUtilWindowClose
+            Request-WinUtilWindowFechar
         }
         default {
-            Write-WinUtilLog -Component "UI" -Message "Close cancelled, $RunningJob is still running."
+            Write-WinUtilLog -Component "UI" -Message "Fechar cancelled, $RunningJob is still running."
         }
     }
 }
 
-function Show-WinUtilJobCloseMessage {
+function Show-WinUtilJobFecharMessage {
     <#
         .SYNOPSIS
             Holds queued work until the user answers which work may outlive the window
@@ -3007,8 +3007,8 @@ function Show-WinUtilJobCloseMessage {
 
     [System.Threading.Monitor]::Enter($sync.SyncRoot)
     try {
-        $alreadyOpen = [bool]$sync.JobClosePromptOpen
-        $sync.JobClosePromptOpen = $true
+        $alreadyOpen = [bool]$sync.JobFecharPromptOpen
+        $sync.JobFecharPromptOpen = $true
     } finally {
         [System.Threading.Monitor]::Exit($sync.SyncRoot)
     }
@@ -3018,7 +3018,7 @@ function Show-WinUtilJobCloseMessage {
         if (-not $alreadyOpen) {
             [System.Threading.Monitor]::Enter($sync.SyncRoot)
             try {
-                $sync.JobClosePromptOpen = $false
+                $sync.JobFecharPromptOpen = $false
                 $resume = -not $sync.ActiveJob -and $sync.JobQueue.Count -gt 0
             } finally {
                 [System.Threading.Monitor]::Exit($sync.SyncRoot)
@@ -3060,10 +3060,10 @@ function Stop-WinUtilQueuedWork {
     }
 }
 
-function Request-WinUtilWindowClose {
+function Request-WinUtilWindowFechar {
     <#
         .SYNOPSIS
-            Closes the window from outside the handler that is currently cancelling the close
+            Fechars the window from outside the handler that is currently cancelling the close
 
     #>
     if (-not (Test-WinUtilUIAlive)) {
@@ -3071,7 +3071,7 @@ function Request-WinUtilWindowClose {
     }
 
     $sync.Form.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{
-        $sync.Form.Close()
+        $sync.Form.Fechar()
     }) | Out-Null
 }
 
@@ -3285,7 +3285,7 @@ Function Invoke-WinUtilCurrentSystem {
 function Invoke-WinUtilExplorerUpdate {
      <#
     .SYNOPSIS
-        Refreshes the Windows Explorer
+        Atualizares the Windows Explorer
     #>
     param (
         [string]$action = "refresh"
@@ -3365,7 +3365,7 @@ function Invoke-WinUtilFontScaling {
 
     .PARAMETER ScaleFactor
         Sets the scaling from 0.75 and 2.0.
-        Default is 1.0 (100% - no scaling)
+        Standard is 1.0 (100% - no scaling)
 
     .EXAMPLE
         Invoke-WinUtilFontScaling -ScaleFactor 1.25
@@ -3393,8 +3393,8 @@ function Invoke-WinUtilFontScaling {
         "TabButtonFontSize",
         "ConfigTabButtonFontSize",
         "IconFontSize",
-        "SettingsIconFontSize",
-        "CloseIconFontSize",
+        "ConfiguracoesIconFontSize",
+        "FecharIconFontSize",
         "AppEntryFontSize",
         "SearchBarTextBoxFontSize",
         "SearchBarClearButtonFontSize",
@@ -3573,7 +3573,7 @@ function Write-WinUtilISOLog {
         $box = $sync["WPFWin11ISOStatusLog"]
         if ($null -eq $box) { return }
 
-        if ($box.Text -eq "Ready. Please select a Windows 11 ISO to begin.") {
+        if ($box.Text -eq "Pronto. Selecione uma ISO do Windows 11 para comecar.") {
             $box.Text = $LogLine
         } else {
             $box.Text += "`n$LogLine"
@@ -3680,12 +3680,12 @@ function Get-WinUtilImageEditionId {
     return Get-WinUtilEditionIdFromName -EditionName $EditionName
 }
 
-function Invoke-WinUtilISOBrowse {
+function Invoke-WinUtilISOProcurar {
     Add-Type -AssemblyName System.Windows.Forms
 
     $dlg = [System.Windows.Forms.OpenFileDialog]::new()
     $dlg.Title            = "Select Windows 11 ISO"
-    $dlg.Filter           = "ISO files (*.iso)|*.iso|All files (*.*)|*.*"
+    $dlg.Filter           = "Arquivo ISOs (*.iso)|*.iso|All files (*.*)|*.*"
     $dlg.InitialDirectory = [System.Environment]::GetFolderPath("Desktop")
 
     if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
@@ -3694,7 +3694,7 @@ function Invoke-WinUtilISOBrowse {
     $fileSizeGB = [math]::Round((Get-Item $isoPath).Length / 1GB, 2)
 
     $sync["WPFWin11ISOPath"].Text           = $isoPath
-    $sync["WPFWin11ISOFileInfo"].Text       = "File size: $fileSizeGB GB"
+    $sync["WPFWin11ISOFileInfo"].Text       = "Tamanho do arquivo: $fileSizeGB GB"
     $sync["WPFWin11ISOFileInfo"].Visibility = "Visible"
     $sync["WPFWin11ISOVerifyResultPanel"].Visibility  = "Collapsed"
 
@@ -3706,8 +3706,8 @@ function Invoke-WinUtilISOBrowse {
 function Invoke-WinUtilISOMountAndVerify {
     $isoPath = $sync["WPFWin11ISOPath"].Text
 
-    if ([string]::IsNullOrWhiteSpace($isoPath) -or $isoPath -eq "No ISO selected...") {
-        Show-WinUtilMessage -Message "Please select an ISO file first." -Title "No ISO Selected" -Button "OK" -Icon "Warning" | Out-Null
+    if ([string]::IsNullOrWhiteSpace($isoPath) -or $isoPath -eq "Nenhuma ISO selecionada...") {
+        Show-WinUtilMessage -Message "Please select an Arquivo ISO first." -Title "No ISO Selected" -Button "OK" -Icon "Warning" | Out-Null
         return
     }
 
@@ -3717,7 +3717,7 @@ function Invoke-WinUtilISOMountAndVerify {
         param($isoPath)
 
         Invoke-WPFUIThread -ScriptBlock {
-            $sync["WPFWin11ISOBrowseButton"].IsEnabled = $false
+            $sync["WPFWin11ISOProcurarButton"].IsEnabled = $false
             $sync["WPFWin11ISOMountButton"].IsEnabled = $false
             $sync["WPFWin11ISOModifyButton"].IsEnabled = $false
             $sync["WPFWin11ISOVerifyResultPanel"].Visibility = "Collapsed"
@@ -3768,7 +3768,7 @@ function Invoke-WinUtilISOMountAndVerify {
             }
 
             $driveLetter = "${letter}:"
-            Write-WinUtilISOLog "Mounted at drive $driveLetter"
+            Write-WinUtilISOLog "Montada em drive $driveLetter"
 
             Step-WinUtilJob -Status "Verifying ISO contents..." -Percent 30
 
@@ -3858,7 +3858,7 @@ function Invoke-WinUtilISOMountAndVerify {
             Invoke-WPFUIThread -Parameters @{ Verified = $verified } -ScriptBlock {
                 param($Verified)
 
-                $sync["WPFWin11ISOBrowseButton"].IsEnabled = $true
+                $sync["WPFWin11ISOProcurarButton"].IsEnabled = $true
                 $sync["WPFWin11ISOMountButton"].IsEnabled = $true
                 $sync["WPFWin11ISOModifyButton"].IsEnabled = [bool]$Verified
 
@@ -3927,9 +3927,9 @@ function Invoke-WinUtilISOModify {
 
             $isoContents = Join-Path $workDir "iso_contents"
             New-Item -ItemType Directory -Path $isoContents -Force | Out-Null
-            Step-WinUtilJob -Status "Copying ISO contents..." -Percent 10
+            Step-WinUtilJob -Status "Copiaring ISO contents..." -Percent 10
 
-            Write-WinUtilISOLog "Copying ISO contents from $DriveLetter to $isoContents..."
+            Write-WinUtilISOLog "Copiaring ISO contents from $DriveLetter to $isoContents..."
             Invoke-WinUtilRobocopy -Source $DriveLetter -Destination $isoContents -Arguments @("/E","/NFL","/NDL","/NJH","/NJS")
             Write-WinUtilISOLog "ISO contents copied."
             Step-WinUtilJob -Status "Preparing setup media..." -Percent 25
@@ -4063,16 +4063,16 @@ function Invoke-WinUtilISOCheckExistingWork {
     $modified = $existingWorkDir.LastWriteTime.ToString("yyyy-MM-dd HH:mm")
     Write-WinUtilISOLog "Existing working directory found: $($existingWorkDir.FullName)"
     Write-WinUtilISOLog "Last modified: $modified - Skipping the earlier steps and resuming at the output step."
-    Write-WinUtilISOLog "Click 'Start Over' if you want to start over with a new ISO."
+    Write-WinUtilISOLog "Click 'Recomecar' if you want to start over with a new ISO."
 
-    Show-WinUtilMessage -Message "A previous WinUtil ISO working directory was found:`n`n$($existingWorkDir.FullName)`n`n(Last modified: $modified)`n`nThe output step has been restored so you can save the already-modified image.`n`nClick 'Start Over' there if you want to start over." -Title "Existing Work Found" -Button "OK" -Icon "Info" | Out-Null
+    Show-WinUtilMessage -Message "A previous WinUtil ISO working directory was found:`n`n$($existingWorkDir.FullName)`n`n(Last modified: $modified)`n`nThe output step has been restored so you can save the already-modified image.`n`nClick 'Recomecar' there if you want to start over." -Title "Existing Work Found" -Button "OK" -Icon "Info" | Out-Null
 }
 
 function Invoke-WinUtilISOCleanAndReset {
     $workDir = $sync["Win11ISOWorkDir"]
 
     if ($workDir -and (Test-Path $workDir)) {
-        $confirm = Show-WinUtilMessage -Message "This will delete the temporary working directory:`n`n$workDir`n`nAnd reset the interface back to the start.`n`nContinue?" -Title "Start Over" -Button "YesNo" -Icon "Warning"
+        $confirm = Show-WinUtilMessage -Message "This will delete the temporary working directory:`n`n$workDir`n`nAnd reset the interface back to the start.`n`nContinue?" -Title "Recomecar" -Button "YesNo" -Icon "Warning"
         if ($confirm -ne "Yes") { return }
     }
 
@@ -4156,13 +4156,13 @@ function Invoke-WinUtilISOCleanAndReset {
             $sync["Win11ISOUSBDisks"]    = $null
 
             Invoke-WPFUIThread -ScriptBlock {
-                $sync["WPFWin11ISOPath"].Text                    = "No ISO selected..."
+                $sync["WPFWin11ISOPath"].Text                    = "Nenhuma ISO selecionada..."
                 $sync["WPFWin11ISOFileInfo"].Visibility          = "Hidden"
                 $sync["WPFWin11ISOVerifyResultPanel"].Visibility = "Collapsed"
                 $sync["WPFWin11ISOOptionUSB"].Visibility         = "Collapsed"
                 $sync["WPFWin11ISODonePanel"].Visibility         = "Collapsed"
                 $sync["WPFWin11ISOModifyButton"].IsEnabled       = $true
-                $sync["WPFWin11ISOStatusLog"].Text               = "Ready. Please select a Windows 11 ISO to begin."
+                $sync["WPFWin11ISOStatusLog"].Text               = "Pronto. Selecione uma ISO do Windows 11 para comecar."
                 Set-WinUtilISOStep -Step "Select"
             }
             Step-WinUtilJob -Hide
@@ -4190,7 +4190,7 @@ function Invoke-WinUtilISOExport {
 
     $dlg = [System.Windows.Forms.SaveFileDialog]::new()
     $dlg.Title            = "Save Modified Windows 11 ISO"
-    $dlg.Filter           = "ISO files (*.iso)|*.iso"
+    $dlg.Filter           = "Arquivo ISOs (*.iso)|*.iso"
     $dlg.FileName         = "Win11_Modified_$(Get-Date -Format 'yyyyMMdd').iso"
     $dlg.InitialDirectory = [System.Environment]::GetFolderPath("Desktop")
 
@@ -4203,7 +4203,7 @@ function Invoke-WinUtilISOExport {
         param($contentsDir, $outputISO)
 
         Invoke-WPFUIThread -ScriptBlock { $sync["WPFWin11ISOChooseISOButton"].IsEnabled = $false }
-        Set-WinUtilISOStep -Step "Working" -Label "Building the ISO file"
+        Set-WinUtilISOStep -Step "Working" -Label "Building the Arquivo ISO"
 
         try {
             $oscdimg = Get-WinUtilOscdimgPath
@@ -4870,7 +4870,7 @@ Retail
             'Microsoft.BingWeather', 'Microsoft.GetHelp', 'Microsoft.MicrosoftOfficeHub',
             'Microsoft.MicrosoftSolitaireCollection', 'Microsoft.MicrosoftStickyNotes',
             'Microsoft.OutlookForWindows', 'Microsoft.Paint', 'Microsoft.PowerAutomateDesktop',
-            'Microsoft.StartExperiencesApp', 'Microsoft.Todos', 'Microsoft.Windows.DevHome',
+            'Microsoft.StartExperiencesApp', 'Microsoft.All', 'Microsoft.Windows.DevHome',
             'Microsoft.WindowsFeedbackHub', 'Microsoft.WindowsSoundRecorder',
             'Microsoft.ZuneMusic', 'MicrosoftCorporationII.QuickAssist', 'MSTeams'
         )
@@ -4971,12 +4971,12 @@ $appxList
         Set-WinUtilContentDeliveryManagerValues `$defaultHive
         Set-WinUtilRegistryValue "`$defaultHive\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo" 'Enabled' 'REG_DWORD' '0'
         Set-WinUtilRegistryValue "`$defaultHive\Software\Microsoft\Windows\CurrentVersion\Privacy" 'TailoredExperiencesWithDiagnosticDataEnabled' 'REG_DWORD' '0'
-        Set-WinUtilRegistryValue "`$defaultHive\Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy" 'HasAccepted' 'REG_DWORD' '0'
+        Set-WinUtilRegistryValue "`$defaultHive\Software\Microsoft\Speech_OneCore\Configuracoes\OnlineSpeechPrivacy" 'HasAccepted' 'REG_DWORD' '0'
         Set-WinUtilRegistryValue "`$defaultHive\Software\Microsoft\Input\TIPC" 'Enabled' 'REG_DWORD' '0'
         Set-WinUtilRegistryValue "`$defaultHive\Software\Microsoft\InputPersonalization" 'RestrictImplicitInkCollection' 'REG_DWORD' '1'
         Set-WinUtilRegistryValue "`$defaultHive\Software\Microsoft\InputPersonalization" 'RestrictImplicitTextCollection' 'REG_DWORD' '1'
         Set-WinUtilRegistryValue "`$defaultHive\Software\Microsoft\InputPersonalization\TrainedDataStore" 'HarvestContacts' 'REG_DWORD' '0'
-        Set-WinUtilRegistryValue "`$defaultHive\Software\Microsoft\Personalization\Settings" 'AcceptedPrivacyPolicy' 'REG_DWORD' '0'
+        Set-WinUtilRegistryValue "`$defaultHive\Software\Microsoft\Personalization\Configuracoes" 'AcceptedPrivacyPolicy' 'REG_DWORD' '0'
         reg.exe unload `$defaultHive 2>&1 | Out-Null
     }
 
@@ -4986,12 +4986,12 @@ $appxList
     Set-WinUtilRegistryValue 'HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarMn' 'REG_DWORD' '0'
     Set-WinUtilRegistryValue 'HKCU\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo' 'Enabled' 'REG_DWORD' '0'
     Set-WinUtilRegistryValue 'HKCU\Software\Microsoft\Windows\CurrentVersion\Privacy' 'TailoredExperiencesWithDiagnosticDataEnabled' 'REG_DWORD' '0'
-    Set-WinUtilRegistryValue 'HKCU\Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy' 'HasAccepted' 'REG_DWORD' '0'
+    Set-WinUtilRegistryValue 'HKCU\Software\Microsoft\Speech_OneCore\Configuracoes\OnlineSpeechPrivacy' 'HasAccepted' 'REG_DWORD' '0'
     Set-WinUtilRegistryValue 'HKCU\Software\Microsoft\Input\TIPC' 'Enabled' 'REG_DWORD' '0'
     Set-WinUtilRegistryValue 'HKCU\Software\Microsoft\InputPersonalization' 'RestrictImplicitInkCollection' 'REG_DWORD' '1'
     Set-WinUtilRegistryValue 'HKCU\Software\Microsoft\InputPersonalization' 'RestrictImplicitTextCollection' 'REG_DWORD' '1'
     Set-WinUtilRegistryValue 'HKCU\Software\Microsoft\InputPersonalization\TrainedDataStore' 'HarvestContacts' 'REG_DWORD' '0'
-    Set-WinUtilRegistryValue 'HKCU\Software\Microsoft\Personalization\Settings' 'AcceptedPrivacyPolicy' 'REG_DWORD' '0'
+    Set-WinUtilRegistryValue 'HKCU\Software\Microsoft\Personalization\Configuracoes' 'AcceptedPrivacyPolicy' 'REG_DWORD' '0'
 
     Write-Host 'WinUtil: Removing scheduled task definitions...'
     `$taskPaths = @(
@@ -5136,17 +5136,17 @@ $appxList
     }
 }
 
-function Invoke-WinUtilISORefreshUSBDrives {
+function Invoke-WinUtilISOAtualizarUSBDrives {
     $combo    = $sync["WPFWin11ISOUSBDriveComboBox"]
     $removable = @(Get-Disk | Where-Object { $_.BusType -eq "USB" } | Sort-Object Number)
 
     $combo.Items.Clear()
 
     if ($removable.Count -eq 0) {
-        $combo.Items.Add("No USB drives detected.")
+        $combo.Items.Add("No Unidade USBs detected.")
         $combo.SelectedIndex = 0
         $sync["Win11ISOUSBDisks"] = @()
-        Write-WinUtilISOLog "No USB drives detected."
+        Write-WinUtilISOLog "No Unidade USBs detected."
         return
     }
 
@@ -5155,7 +5155,7 @@ function Invoke-WinUtilISORefreshUSBDrives {
         $combo.Items.Add("Disk $($disk.Number): $($disk.FriendlyName)  [$sizeGB GB] - $($disk.PartitionStyle)")
     }
     $combo.SelectedIndex = 0
-    Write-WinUtilISOLog "Found $($removable.Count) USB drive(s)."
+    Write-WinUtilISOLog "Found $($removable.Count) Unidade USB(s)."
     $sync["Win11ISOUSBDisks"] = $removable
 }
 
@@ -5205,7 +5205,7 @@ function Invoke-WinUtilISOWriteUSB {
     }
 
     if (-not $targetDisk) {
-        Show-WinUtilMessage -Message "Please select a USB drive from the dropdown." -Title "No Drive Selected" -Button "OK" -Icon "Warning" | Out-Null
+        Show-WinUtilMessage -Message "Please select a Unidade USB from the dropdown." -Title "No Drive Selected" -Button "OK" -Icon "Warning" | Out-Null
         return
     }
 
@@ -5218,18 +5218,18 @@ function Invoke-WinUtilISOWriteUSB {
         return
     }
 
-    Start-WinUtilJob -Name "USB write" -Description "Writing USB drive" -Parameters @{
+    Start-WinUtilJob -Name "USB write" -Description "Writing Unidade USB" -Parameters @{
         DiskNumber  = $diskNum
         ContentsDir = $contentsDir
     } -ScriptBlock {
         param($DiskNumber, $contentsDir)
 
         Invoke-WPFUIThread -ScriptBlock { $sync["WPFWin11ISOWriteUSBButton"].IsEnabled = $false }
-        Set-WinUtilISOStep -Step "Working" -Label "Writing the USB drive"
+        Set-WinUtilISOStep -Step "Working" -Label "Writing the Unidade USB"
 
         try {
             Write-WinUtilISOLog "Starting USB write to Disk $DiskNumber..."
-            Step-WinUtilJob -Status "Formatting USB drive..." -Percent 10
+            Step-WinUtilJob -Status "Formatting Unidade USB..." -Percent 10
 
             # Phase 1: Clean disk via diskpart (retry once if the drive is not yet ready)
             $dpFile1 = Join-Path $env:TEMP "winutil_diskpart_$(Get-Random).txt"
@@ -5338,16 +5338,16 @@ function Invoke-WinUtilISOWriteUSB {
             Write-WinUtilISOLog "Source content size: $contentSizeGB GB. USB partition capacity: $partitionCapacityGB GB, free: $partitionFreeGB GB."
 
             if ($contentSizeBytes -gt $partitionCapacityBytes) {
-                throw "ISO content ($contentSizeGB GB) is larger than the USB partition capacity ($partitionCapacityGB GB). Use a larger USB drive or reduce image size."
+                throw "ISO content ($contentSizeGB GB) is larger than the USB partition capacity ($partitionCapacityGB GB). Use a larger Unidade USB or reduce image size."
             }
 
             if ($contentSizeBytes -gt $partitionFreeBytes) {
                 throw "Insufficient free space on USB partition. Required: $contentSizeGB GB, available: $partitionFreeGB GB."
             }
 
-            Step-WinUtilJob -Status "Copying Windows 11 files to USB..." -Percent 45
+            Step-WinUtilJob -Status "Copiaring Windows 11 files to USB..." -Percent 45
 
-            # Copy files; split install.wim if > 4 GB (FAT32 limit)
+            # Copiar files; split install.wim if > 4 GB (FAT32 limit)
             $installWim = Join-Path $contentsDir "sources\install.wim"
             if (Test-Path $installWim) {
                 $wimSizeMB = [math]::Round((Get-Item $installWim).Length / 1MB)
@@ -5358,7 +5358,7 @@ function Invoke-WinUtilISOWriteUSB {
                     New-Item -ItemType Directory -Path (Split-Path $splitDest) -Force | Out-Null
                     Split-WindowsImage -ImagePath $installWim -SplitImagePath $splitDest -FileSize 3800 -CheckIntegrity
                     Write-WinUtilISOLog "install.wim split complete."
-                    Write-WinUtilISOLog "Copying remaining files to USB..."
+                    Write-WinUtilISOLog "Copiaring remaining files to USB..."
                     Invoke-WinUtilRobocopy -Source $contentsDir -Destination $usbDrive -Arguments @("/E","/XF","install.wim","/NFL","/NDL","/NJH","/NJS")
                 } else {
                     Invoke-WinUtilRobocopy -Source $contentsDir -Destination $usbDrive -Arguments @("/E","/NFL","/NDL","/NJH","/NJS")
@@ -5367,10 +5367,10 @@ function Invoke-WinUtilISOWriteUSB {
                 Invoke-WinUtilRobocopy -Source $contentsDir -Destination $usbDrive -Arguments @("/E","/NFL","/NDL","/NJH","/NJS")
             }
 
-            Step-WinUtilJob -Status "Finalising USB drive..." -Percent 90
+            Step-WinUtilJob -Status "Finalising Unidade USB..." -Percent 90
             Write-WinUtilISOLog "Files copied to USB."
             Step-WinUtilJob -Status "USB write complete" -Percent 100
-            Write-WinUtilISOLog "USB drive is ready for use."
+            Write-WinUtilISOLog "Unidade USB is ready for use."
 
             Invoke-WPFUIThread -Parameters @{ DiskNumber = $DiskNumber } -ScriptBlock {
                 param($DiskNumber)
@@ -5379,7 +5379,7 @@ function Invoke-WinUtilISOWriteUSB {
                 $sync["WPFWin11ISODonePanel"].Visibility = "Visible"
             }
             Set-WinUtilISOStep -Step "Output"
-            Show-WinUtilMessage -Message "USB drive created successfully!`n`nYou can now boot from this drive to install Windows 11." -Title "USB Ready" -Button "OK" -Icon "Info" | Out-Null
+            Show-WinUtilMessage -Message "Unidade USB created successfully!`n`nYou can now boot from this drive to install Windows 11." -Title "USB Ready" -Button "OK" -Icon "Info" | Out-Null
         } catch {
             Write-WinUtilISOLog -Level "ERROR" -Message "USB write failed: $_"
             $_.Exception.Data["WinUtilErrorReported"] = $true
@@ -6184,7 +6184,7 @@ public static class WinUtilRunspaceCleanupV3
             {
                 try
                 {
-                    cleanupState.Runspace.Close();
+                    cleanupState.Runspace.Fechar();
                 }
                 catch
                 {
@@ -6571,12 +6571,12 @@ function Set-WinUtilDNS {
                 netsh interface ip set dnsservers name="$($Adapter.Name)" source=dhcp
                 netsh interface ipv6 set dnsservers name="$($Adapter.Name)" source=dhcp
 
-                $dohInterfaceSettings = "$interfaceParams\DohInterfaceSettings"
-                if (Test-Path $dohInterfaceSettings) {
+                $dohInterfaceConfiguracoes = "$interfaceParams\DohInterfaceConfiguracoes"
+                if (Test-Path $dohInterfaceConfiguracoes) {
                     if ($dohSupported) {
                         $dohServerAddresses = @(
-                            Get-ChildItem -Path "$dohInterfaceSettings\Doh" -ErrorAction SilentlyContinue
-                            Get-ChildItem -Path "$dohInterfaceSettings\Doh6" -ErrorAction SilentlyContinue
+                            Get-ChildItem -Path "$dohInterfaceConfiguracoes\Doh" -ErrorAction SilentlyContinue
+                            Get-ChildItem -Path "$dohInterfaceConfiguracoes\Doh6" -ErrorAction SilentlyContinue
                         ) | Select-Object -ExpandProperty PSChildName -Unique
 
                         foreach ($ip in $dohServerAddresses) {
@@ -6587,7 +6587,7 @@ function Set-WinUtilDNS {
                         }
                     }
 
-                    Remove-Item -Path $dohInterfaceSettings -Recurse -Force -ErrorAction SilentlyContinue
+                    Remove-Item -Path $dohInterfaceConfiguracoes -Recurse -Force -ErrorAction SilentlyContinue
                 }
             } else {
                 $ipv4Addresses = @(@($dns.Primary, $dns.Secondary) | Where-Object { $_ })
@@ -6611,7 +6611,7 @@ function Set-WinUtilDNS {
                             }
 
                             $leaf = if ($ip.Contains(':')) { 'Doh6' } else { 'Doh' }
-                            $regPath = "$interfaceParams\DohInterfaceSettings\$leaf\$ip"
+                            $regPath = "$interfaceParams\DohInterfaceConfiguracoes\$leaf\$ip"
 
                             if (-not (Test-Path $regPath)) {
                                 New-Item -Path $regPath -Force -ErrorAction Stop | Out-Null
@@ -7290,7 +7290,7 @@ function Show-CustomDialog {
     $okButton.Foreground = $buttonForegroundColor
     $okButton.BorderBrush = $BorderColor
     $okButton.Add_Click({
-        $dialog.Close()
+        $dialog.Fechar()
     })
     $grid.Children.Add($okButton)
     [Windows.Controls.Grid]::SetRow($okButton, 2)  # Set the row to the third row (0-based index)
@@ -7298,7 +7298,7 @@ function Show-CustomDialog {
     # Handle Escape key press to close the dialog
     $dialog.Add_KeyDown({
         if ($_.Key -eq 'Escape') {
-            $dialog.Close()
+            $dialog.Fechar()
         }
     })
 
@@ -8024,7 +8024,7 @@ function Start-WinUtilNextQueuedJob {
     $next = $null
     [System.Threading.Monitor]::Enter($sync.SyncRoot)
     try {
-        if ($sync.JobClosePromptOpen) { return }
+        if ($sync.JobFecharPromptOpen) { return }
         if (-not $sync.ActiveJob -and $sync.JobQueue.Count -gt 0) {
             $next = $sync.JobQueue[0]
             $sync.JobQueue.RemoveAt(0)
@@ -8462,10 +8462,10 @@ function Start-WinUtilUserInterface {
 
         # The pool cannot be torn down under work that is still running: the runspace error that
         # follows is unhandled and ends the process
-        if (($sync.ActiveJob -or $sync.JobQueue.Count -gt 0) -and -not $sync.ForceClose) {
+        if (($sync.ActiveJob -or $sync.JobQueue.Count -gt 0) -and -not $sync.ForceFechar) {
             $closingArgs.Cancel = $true
             $runningJob = if ($sync.ActiveJob) { $sync.ActiveJob } else { "Queued operations" }
-            Invoke-WinUtilCloseRequest -RunningJob $runningJob -QueuedCount $sync.JobQueue.Count
+            Invoke-WinUtilFecharRequest -RunningJob $runningJob -QueuedCount $sync.JobQueue.Count
             return
         }
 
@@ -8522,7 +8522,7 @@ function Start-WinUtilUserInterface {
             $keyEventArgs = $_
             switch ($_.Key) {
                 "F" { $sync.SearchBar.Focus() } # Focus on the search bar
-                "Q" { $this.Close() } # Close the application
+                "Q" { $this.Fechar() } # Fechar the application
             }
         }
         $ctrlShiftModifiers = [Windows.Input.ModifierKeys]::Control -bor [Windows.Input.ModifierKeys]::Shift
@@ -8540,7 +8540,7 @@ function Start-WinUtilUserInterface {
     })
 
     $sync["Form"].Add_MouseLeftButtonDown({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings", "Theme", "FontScaling")
+        Invoke-WPFPopup -Action "Hide" -Popups @("Configuracoes", "Theme", "FontScaling")
         $sync["Form"].DragMove()
     })
 
@@ -8557,7 +8557,7 @@ function Start-WinUtilUserInterface {
     })
 
     $sync["Form"].Add_Deactivated({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings", "Theme", "FontScaling")
+        Invoke-WPFPopup -Action "Hide" -Popups @("Configuracoes", "Theme", "FontScaling")
     })
 
     $sync["Form"].Add_ContentRendered({
@@ -8603,7 +8603,7 @@ function Start-WinUtilUserInterface {
             $sync.WPFTab1BT.IsEnabled = $true
             $sync.WPFTab1BT.Opacity = 1.0
             $sync.WPFTab1BT.ToolTip = $null
-            Invoke-WPFTab "WPFTab1BT" -Yield  # Default to install tab
+            Invoke-WPFTab "WPFTab1BT" -Yield  # Standard to install tab
         }
 
         $sync["Form"].Focus()
@@ -8658,10 +8658,10 @@ function Start-WinUtilUserInterface {
         @{ Name = "WPFSearchChipDevelopment";     Category = "Development" }
         @{ Name = "WPFSearchChipDocument";        Category = "Document" }
         @{ Name = "WPFSearchChipGames";           Category = "Games" }
-        @{ Name = "WPFSearchChipMicrosoftTools";  Category = "Microsoft Tools" }
-        @{ Name = "WPFSearchChipMultimediaTools"; Category = "Multimedia Tools" }
-        @{ Name = "WPFSearchChipProTools";        Category = "Pro Tools" }
-        @{ Name = "WPFSearchChipSelfhostedTools"; Category = "Selfhosted Tools" }
+        @{ Name = "WPFSearchChipMicrosoftTools";  Category = "Ferramentas Microsoft" }
+        @{ Name = "WPFSearchChipMultimediaTools"; Category = "Multimedia" }
+        @{ Name = "WPFSearchChipProTools";        Category = "Ferramentas avancadas" }
+        @{ Name = "WPFSearchChipSelfhostedTools"; Category = "Ferramentas proprias" }
         @{ Name = "WPFSearchChipUtilities";       Category = "Utilities" }
     )
     $sync.SelectedAppCategories = [System.Collections.Generic.List[string]]::new()
@@ -8689,7 +8689,7 @@ function Start-WinUtilUserInterface {
     })
 
     $sync["ThemeButton"].Add_Click({
-        Invoke-WPFPopup -PopupActionTable @{ "Settings" = "Hide"; "Theme" = "Toggle"; "FontScaling" = "Hide" }
+        Invoke-WPFPopup -PopupActionTable @{ "Configuracoes" = "Hide"; "Theme" = "Toggle"; "FontScaling" = "Hide" }
     })
     $sync["AutoThemeMenuItem"].Add_Click({
         Invoke-WPFPopup -Action "Hide" -Popups @("Theme")
@@ -8706,31 +8706,31 @@ function Start-WinUtilUserInterface {
 
     # A popup that closes on outside clicks also closes on the click that would toggle it, which
     # would then reopen it, so a click straight after a close is that same click
-    $sync.JobQueuePopupClosedAt = [DateTime]::MinValue
-    $sync["JobQueuePopup"].Add_Closed({ $sync.JobQueuePopupClosedAt = [DateTime]::UtcNow })
+    $sync.JobQueuePopupFechardAt = [DateTime]::MinValue
+    $sync["JobQueuePopup"].Add_Fechard({ $sync.JobQueuePopupFechardAt = [DateTime]::UtcNow })
     $sync["JobQueuePopup"].Add_Opened({ Update-WinUtilJobQueueUI })
     $sync["JobQueueButton"].Add_Click({
-        if (([DateTime]::UtcNow - $sync.JobQueuePopupClosedAt).TotalMilliseconds -lt 300) { return }
-        Invoke-WPFPopup -PopupActionTable @{ "Settings" = "Hide"; "Theme" = "Hide"; "FontScaling" = "Hide"; "JobQueue" = "Show" }
+        if (([DateTime]::UtcNow - $sync.JobQueuePopupFechardAt).TotalMilliseconds -lt 300) { return }
+        Invoke-WPFPopup -PopupActionTable @{ "Configuracoes" = "Hide"; "Theme" = "Hide"; "FontScaling" = "Hide"; "JobQueue" = "Show" }
     })
 
-    $sync["SettingsButton"].Add_Click({
-        Invoke-WPFPopup -PopupActionTable @{ "Settings" = "Toggle"; "Theme" = "Hide"; "FontScaling" = "Hide" }
+    $sync["ConfiguracoesButton"].Add_Click({
+        Invoke-WPFPopup -PopupActionTable @{ "Configuracoes" = "Toggle"; "Theme" = "Hide"; "FontScaling" = "Hide" }
     })
     $sync["ImportMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+        Invoke-WPFPopup -Action "Hide" -Popups @("Configuracoes")
         Invoke-WPFImpex -type "import"
     })
     $sync["ExportMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+        Invoke-WPFPopup -Action "Hide" -Popups @("Configuracoes")
         Invoke-WPFImpex -type "export"
     })
     $sync["ExportEnvironmentReportMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+        Invoke-WPFPopup -Action "Hide" -Popups @("Configuracoes")
         Invoke-WPFExportEnvironmentReport
     })
     $sync["AboutMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+        Invoke-WPFPopup -Action "Hide" -Popups @("Configuracoes")
 
         $authorInfo = @"
 Author   : <a href="https://github.com/ChrisTitusTech">@ChrisTitusTech</a>
@@ -8742,11 +8742,11 @@ Version  : <a href="https://github.com/ChrisTitusTech/winutil/releases/tag/$($sy
         Show-CustomDialog -Title "About" -Message $authorInfo
     })
     $sync["DocumentationMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+        Invoke-WPFPopup -Action "Hide" -Popups @("Configuracoes")
         Start-Process "https://winutil.christitus.com/"
     })
     $sync["SponsorMenuItem"].Add_Click({
-        Invoke-WPFPopup -Action "Hide" -Popups @("Settings")
+        Invoke-WPFPopup -Action "Hide" -Popups @("Configuracoes")
 
         $authorInfo = @"
 <a href="https://github.com/sponsors/ChrisTitusTech">Current sponsors for ChrisTitusTech:</a>
@@ -8763,9 +8763,9 @@ Version  : <a href="https://github.com/ChrisTitusTech/winutil/releases/tag/$($sy
         Show-CustomDialog -Title "Sponsors" -Message $authorInfo -EnableScroll $true
     })
 
-    # Font Scaling Event Handlers
+    # Tamanho da fonte Event Handlers
     $sync["FontScalingButton"].Add_Click({
-        Invoke-WPFPopup -PopupActionTable @{ "Settings" = "Hide"; "Theme" = "Hide"; "FontScaling" = "Toggle" }
+        Invoke-WPFPopup -PopupActionTable @{ "Configuracoes" = "Hide"; "Theme" = "Hide"; "FontScaling" = "Toggle" }
     })
 
     $sync["FontScalingSlider"].Add_ValueChanged({
@@ -8786,8 +8786,8 @@ Version  : <a href="https://github.com/ChrisTitusTech/winutil/releases/tag/$($sy
     })
 
     # Win11ISO Tab button handlers
-    $sync["WPFWin11ISOBrowseButton"].Add_Click({
-        Invoke-WinUtilISOBrowse
+    $sync["WPFWin11ISOProcurarButton"].Add_Click({
+        Invoke-WinUtilISOProcurar
     })
 
     $sync["WPFWin11ISODownloadLink"].Add_Click({
@@ -8809,11 +8809,11 @@ Version  : <a href="https://github.com/ChrisTitusTech/winutil/releases/tag/$($sy
 
     $sync["WPFWin11ISOChooseUSBButton"].Add_Click({
         $sync["WPFWin11ISOOptionUSB"].Visibility = "Visible"
-        Invoke-WinUtilISORefreshUSBDrives
+        Invoke-WinUtilISOAtualizarUSBDrives
     })
 
-    $sync["WPFWin11ISORefreshUSBButton"].Add_Click({
-        Invoke-WinUtilISORefreshUSBDrives
+    $sync["WPFWin11ISOAtualizarUSBButton"].Add_Click({
+        Invoke-WinUtilISOAtualizarUSBDrives
     })
 
     $sync["WPFWin11ISOWriteUSBButton"].Add_Click({
@@ -9556,7 +9556,7 @@ function Complete-WinUtilConsoleProgress {
     $state.LastText = ""
 }
 
-function Copy-WinUtilEnvironmentReportExportFile {
+function Copiar-WinUtilEnvironmentReportExportFile {
     param(
         [Parameter(Mandatory)]
         [string]$SourcePath,
@@ -9567,7 +9567,7 @@ function Copy-WinUtilEnvironmentReportExportFile {
         [switch]$Overwrite
     )
 
-    [System.IO.File]::Copy($SourcePath, $DestinationPath, $Overwrite)
+    [System.IO.File]::Copiar($SourcePath, $DestinationPath, $Overwrite)
 }
 
 function Remove-WinUtilEnvironmentReportExportFile {
@@ -9620,16 +9620,16 @@ function Write-WinUtilEnvironmentReportExport {
         }
 
         if ($hadJson) {
-            Copy-WinUtilEnvironmentReportExportFile -SourcePath $JsonPath -DestinationPath $jsonBackupPath
+            Copiar-WinUtilEnvironmentReportExportFile -SourcePath $JsonPath -DestinationPath $jsonBackupPath
         }
         if ($hadLogs) {
-            Copy-WinUtilEnvironmentReportExportFile -SourcePath $LogsPath -DestinationPath $logsBackupPath
+            Copiar-WinUtilEnvironmentReportExportFile -SourcePath $LogsPath -DestinationPath $logsBackupPath
         }
 
         try {
-            Copy-WinUtilEnvironmentReportExportFile -SourcePath $jsonTempPath -DestinationPath $JsonPath -Overwrite
+            Copiar-WinUtilEnvironmentReportExportFile -SourcePath $jsonTempPath -DestinationPath $JsonPath -Overwrite
             if ($IncludeLogs) {
-                Copy-WinUtilEnvironmentReportExportFile -SourcePath $logsTempPath -DestinationPath $LogsPath -Overwrite
+                Copiar-WinUtilEnvironmentReportExportFile -SourcePath $logsTempPath -DestinationPath $LogsPath -Overwrite
             }
         } catch {
             $publishError = $_
@@ -9639,7 +9639,7 @@ function Write-WinUtilEnvironmentReportExport {
             # second publish fails so an old companion cannot appear to belong to new JSON.
             try {
                 if ($hadJson) {
-                    Copy-WinUtilEnvironmentReportExportFile -SourcePath $jsonBackupPath -DestinationPath $JsonPath -Overwrite
+                    Copiar-WinUtilEnvironmentReportExportFile -SourcePath $jsonBackupPath -DestinationPath $JsonPath -Overwrite
                 } elseif ([System.IO.File]::Exists($JsonPath)) {
                     Remove-WinUtilEnvironmentReportExportFile -Path $JsonPath
                 }
@@ -9652,7 +9652,7 @@ function Write-WinUtilEnvironmentReportExport {
             if ($IncludeLogs) {
                 try {
                     if ($hadLogs) {
-                        Copy-WinUtilEnvironmentReportExportFile -SourcePath $logsBackupPath -DestinationPath $LogsPath -Overwrite
+                        Copiar-WinUtilEnvironmentReportExportFile -SourcePath $logsBackupPath -DestinationPath $LogsPath -Overwrite
                     } elseif ([System.IO.File]::Exists($LogsPath)) {
                         Remove-WinUtilEnvironmentReportExportFile -Path $LogsPath
                     }
@@ -9920,7 +9920,7 @@ function Get-WinUtilLogWriter {
 }
 
 # Lets go of the log file when WinUtil exits, so the terminal it ran in doesn't keep it locked
-function Close-WinUtilLog {
+function Fechar-WinUtilLog {
     $state = if ($null -ne $sync) { $sync } else { $script:WinUtilLogState }
     if ($null -eq $state -or $null -eq $state.LogWriter) {
         return
@@ -10052,7 +10052,7 @@ function Initialize-WPFUI {
             $sync.selectedAppsstackPanel = New-Object Windows.Controls.StackPanel
             $selectedAppsBorder.Child = $sync.selectedAppsstackPanel
 
-            # Close selectedAppsPopup when mouse leaves both button and selectedAppsPopup
+            # Fechar selectedAppsPopup when mouse leaves both button and selectedAppsPopup
             $sync.WPFselectedAppsButton.Add_MouseLeave({
                 if (-not $sync.selectedAppsPopup.IsMouseOver) {
                     $sync.selectedAppsPopup.IsOpen = $false
@@ -10426,7 +10426,7 @@ function Invoke-WPFButton {
 
     Param ([string]$Button)
 
-    # Clear the progress left behind by the previous job, but never while one is running
+    # Limpar the progress left behind by the previous job, but never while one is running
     if (-not $sync.ActiveJob) {
         Step-WinUtilJob -Hide
     }
@@ -10608,8 +10608,8 @@ function Invoke-WPFButtonAction {
         }
         # Closing may be declined, or leave a job running that outlives the window, so the
         # goodbye belongs at the point the process actually ends rather than here
-        "WPFCloseButton" {$sync.Form.Close()}
-        "WPFMinimizeButton" {[Windows.SystemCommands]::MinimizeWindow($sync.Form)}
+        "WPFFecharButton" {$sync.Form.Fechar()}
+        "WPFMinimizarButton" {[Windows.SystemCommands]::MinimizarWindow($sync.Form)}
         "WPFMaximizeButton" {
             if ($sync.Form.WindowState -eq [Windows.WindowState]::Normal) {
                 [Windows.SystemCommands]::MaximizeWindow($sync.Form)
@@ -10635,7 +10635,7 @@ function Invoke-WPFExportEnvironmentReport {
 
         Add-Type -AssemblyName System.Windows.Forms
         $dialog = [System.Windows.Forms.SaveFileDialog]::new()
-        $dialog.Title = "Export Environment Report"
+        $dialog.Title = "Exportar relatorio do sistema"
         $dialog.Filter = "JSON files (*.json)|*.json"
         $dialog.FileName = "WinUtilEnvironmentReport_$(Get-Date -Format 'yyyyMMdd').json"
         $dialog.InitialDirectory = [Environment]::GetFolderPath("Desktop")
@@ -10666,7 +10666,7 @@ function Invoke-WPFExportEnvironmentReport {
         }
 
         # Registry reads across every tweak/toggle and the log bundle's file read add up to a
-        # couple of seconds, so the job layer keeps the Settings handler responsive and owns the
+        # couple of seconds, so the job layer keeps the Configuracoes handler responsive and owns the
         # progress, taskbar state, logging, and error reporting.
         Start-WinUtilJob -Name "EnvironmentReport" -Description "Exporting environment report" -Parameters @{
             JsonPath = $jsonPath
@@ -10893,9 +10893,9 @@ function Invoke-WPFFixesUpdate {
     Remove-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU" -Name "NoAutoRebootWithLoggedOnUsers" -ErrorAction SilentlyContinue
     Remove-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU" -Name "AUPowerManagement" -ErrorAction SilentlyContinue
     Write-Host "Clearing ANY Windows Update Policy settings..."
-    Remove-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings" -Name "BranchReadinessLevel" -ErrorAction SilentlyContinue
-    Remove-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings" -Name "DeferFeatureUpdatesPeriodInDays" -ErrorAction SilentlyContinue
-    Remove-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings" -Name "DeferQualityUpdatesPeriodInDays" -ErrorAction SilentlyContinue
+    Remove-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Configuracoes" -Name "BranchReadinessLevel" -ErrorAction SilentlyContinue
+    Remove-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Configuracoes" -Name "DeferFeatureUpdatesPeriodInDays" -ErrorAction SilentlyContinue
+    Remove-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Configuracoes" -Name "DeferQualityUpdatesPeriodInDays" -ErrorAction SilentlyContinue
     Remove-Item -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies" -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -Path "HKCU:\Software\Microsoft\WindowsSelfHost" -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -Path "HKCU:\Software\Policies" -Recurse -Force -ErrorAction SilentlyContinue
@@ -11064,17 +11064,17 @@ function Invoke-WPFImpex {
     function ConfigDialog {
         if (!$Config) {
             switch ($type) {
-                "export" { $FileBrowser = New-Object System.Windows.Forms.SaveFileDialog }
-                "import" { $FileBrowser = New-Object System.Windows.Forms.OpenFileDialog }
+                "export" { $FileProcurarr = New-Object System.Windows.Forms.SaveFileDialog }
+                "import" { $FileProcurarr = New-Object System.Windows.Forms.OpenFileDialog }
             }
-            $FileBrowser.InitialDirectory = [Environment]::GetFolderPath('Desktop')
-            $FileBrowser.Filter = "JSON Files (*.json)|*.json"
-            $FileBrowser.ShowDialog() | Out-Null
+            $FileProcurarr.InitialDirectory = [Environment]::GetFolderPath('Desktop')
+            $FileProcurarr.Filter = "JSON Files (*.json)|*.json"
+            $FileProcurarr.ShowDialog() | Out-Null
 
-            if ($FileBrowser.FileName -eq "") {
+            if ($FileProcurarr.FileName -eq "") {
                 return $null
             } else {
-                return $FileBrowser.FileName
+                return $FileProcurarr.FileName
             }
         } else {
             return $Config
@@ -11931,7 +11931,7 @@ function Invoke-WPFUIElements {
         throw "Failed to retrieve Target Grid by name, provided name: $targetGrid"
     }
 
-    # Clear existing ColumnDefinitions and Children
+    # Limpar existing ColumnDefinitions and Children
     $targetGrid.ColumnDefinitions.Clear() | Out-Null
     $targetGrid.Children.Clear() | Out-Null
 
@@ -12792,7 +12792,7 @@ function Invoke-WPFUpdatesdefault {
             Names = @("ExcludeWUDriversInQualityUpdate", "DeferFeatureUpdates", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdates", "DeferQualityUpdatesPeriodInDays")
         },
         @{
-            Path = "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings"
+            Path = "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Configuracoes"
             Names = @("BranchReadinessLevel", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdatesPeriodInDays")
         },
         @{
@@ -12816,11 +12816,11 @@ function Invoke-WPFUpdatesdefault {
     }
 
     $explorerPolicyPath = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer"
-    $settingsPageVisibility = (Get-ItemProperty -Path $explorerPolicyPath -Name "SettingsPageVisibility" -ErrorAction SilentlyContinue).SettingsPageVisibility
+    $settingsPageVisibility = (Get-ItemProperty -Path $explorerPolicyPath -Name "ConfiguracoesPageVisibility" -ErrorAction SilentlyContinue).ConfiguracoesPageVisibility
     if ($settingsPageVisibility -eq "hide:windowsupdate") {
         Write-Host "Removing WinUtil's legacy Windows Update page restriction..."
         Write-WinUtilLog -Component "Updates" -Message "Removing the legacy Windows Update settings page restriction."
-        Remove-ItemProperty -Path $explorerPolicyPath -Name "SettingsPageVisibility" -ErrorAction SilentlyContinue
+        Remove-ItemProperty -Path $explorerPolicyPath -Name "ConfiguracoesPageVisibility" -ErrorAction SilentlyContinue
     }
 
     Write-Host "Reenabling Windows Update Services..." -ForegroundColor Green
@@ -13003,7 +13003,7 @@ function Invoke-WPFUpdatessecurity {
     Remove-ItemProperty -Path $automaticUpdatePolicyPath -Name "NoAutoUpdate" -ErrorAction SilentlyContinue
     Remove-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config" -Name "DODownloadMode" -ErrorAction SilentlyContinue
 
-    # Win11 Creator blocks Windows Update until its first-logon cleanup runs. Clear anything left of that block,
+    # Win11 Creator blocks Windows Update until its first-logon cleanup runs. Limpar anything left of that block,
     # but keep a real WSUS server.
     Remove-ItemProperty -Path $windowsUpdatePolicyPath -Name "DisableWindowsUpdateAccess" -ErrorAction SilentlyContinue
     if ((Get-ItemProperty -Path $windowsUpdatePolicyPath -Name "WUServer" -ErrorAction SilentlyContinue).WUServer -eq "http://localhost:8080") {
@@ -13057,9 +13057,9 @@ function Invoke-WPFUpdatessecurity {
     Set-ItemProperty -Path $windowsUpdatePolicyPath -Name "DeferQualityUpdates" -Type DWord -Value 1
     Set-ItemProperty -Path $windowsUpdatePolicyPath -Name "DeferQualityUpdatesPeriodInDays" -Type DWord -Value 4
 
-    $legacySettingsPath = "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings"
+    $legacyConfiguracoesPath = "HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Configuracoes"
     foreach ($legacyValue in @("BranchReadinessLevel", "DeferFeatureUpdatesPeriodInDays", "DeferQualityUpdatesPeriodInDays")) {
-        Remove-ItemProperty -Path $legacySettingsPath -Name $legacyValue -ErrorAction SilentlyContinue
+        Remove-ItemProperty -Path $legacyConfiguracoesPath -Name $legacyValue -ErrorAction SilentlyContinue
     }
 
     Write-Host "Configuring automatic updates to download and notify before installation..."
@@ -13118,7 +13118,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstalladvancedip": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "advanced-ip-scanner",
     "content": "Advanced IP Scanner",
     "description": "Advanced IP Scanner is a fast and easy-to-use network scanner. It is designed to analyze LAN networks and provides information about connected devices.",
@@ -13127,7 +13127,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallaimp": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "aimp",
     "content": "AIMP (Music Player)",
     "description": "AIMP is a feature-rich music player with support for various audio formats, playlists, and customizable user interface.",
@@ -13136,7 +13136,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallangryipscanner": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "angryip",
     "content": "Angry IP Scanner",
     "description": "Angry IP Scanner is an open-source and cross-platform network scanner. It is used to scan IP addresses and ports, providing information about network connectivity.",
@@ -13154,7 +13154,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallaudacity": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "audacity",
     "content": "Audacity",
     "description": "Audacity is a free and open-source audio editing software known for its powerful recording and editing capabilities.",
@@ -13163,7 +13163,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallautoruns": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "autoruns",
     "content": "Autoruns",
     "description": "This utility shows you what programs are configured to run during system bootup or login.",
@@ -13172,7 +13172,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallrdcman": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "rdcman",
     "content": "RDCMan",
     "description": "RDCMan manages multiple remote desktop connections. It is useful for managing server labs where you need regular access to each machine such as automated checkin systems and data centers.",
@@ -13208,7 +13208,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallblender": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "blender",
     "content": "Blender (3D Graphics)",
     "description": "Blender is a powerful open-source 3D creation suite, offering modeling, sculpting, animation, and rendering tools.",
@@ -13253,7 +13253,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallcalibre": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "calibre",
     "content": "Calibre",
     "description": "Calibre is a powerful and easy-to-use e-book manager, viewer, and converter.",
@@ -13307,7 +13307,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallcinebenchr23": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "na",
     "content": "Cinebench R23",
     "description": "Cinebench R23 is a benchmark tool for comparing CPU rendering performance across systems.",
@@ -13352,7 +13352,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallcpuz": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "cpu-z",
     "content": "CPU-Z",
     "description": "CPU-Z is a system monitoring and diagnostic tool for Windows. It provides detailed information about the computer's hardware components, including the CPU, memory, and motherboard.",
@@ -13388,7 +13388,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallddu": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "ddu",
     "content": "Display Driver Uninstaller",
     "description": "Display Driver Uninstaller (DDU) is a tool for completely uninstalling graphics drivers from NVIDIA, AMD, and Intel. It is useful for troubleshooting graphics driver-related issues.",
@@ -13406,7 +13406,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstalldismtools": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "dismtools",
     "content": "DISMTools",
     "description": "DISMTools is a fast, customizable GUI for the DISM utility, supporting Windows images from Windows 7 onward. It handles installations on any drive, offers project support, and lets users tweak settings like color modes, language, and DISM versions; powered by both native DISM and a managed DISM API.",
@@ -13415,7 +13415,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallntlite": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "ntlite-free",
     "content": "NTLite",
     "description": "Integrate updates, drivers, automate Windows and application setup, speedup Windows deployment process and have it all set for the next time.",
@@ -13442,7 +13442,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstalldotnet6": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "dotnet-6.0-runtime",
     "content": ".NET Desktop Runtime 6",
     "description": ".NET Desktop Runtime 6 is a runtime environment required for running applications developed with .NET 6.",
@@ -13451,7 +13451,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstalldotnet8": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "dotnet-8.0-runtime",
     "content": ".NET Desktop Runtime 8",
     "description": ".NET Desktop Runtime 8 is a runtime environment required for running applications developed with .NET 8.",
@@ -13460,7 +13460,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstalldotnet9": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "dotnet-9.0-runtime",
     "content": ".NET Desktop Runtime 9",
     "description": ".NET Desktop Runtime 9 is a runtime environment required for running applications developed with .NET 9.",
@@ -13469,7 +13469,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstalldotnet10": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "dotnet-10.0-runtime",
     "content": ".NET Desktop Runtime 10",
     "description": ".NET Desktop Runtime 10 is a runtime environment required for running applications developed with .NET 10.",
@@ -13496,7 +13496,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstalleartrumpet": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "eartrumpet",
     "content": "EarTrumpet (Audio)",
     "description": "EarTrumpet is an audio control app for Windows, providing a simple and intuitive interface for managing sound settings.",
@@ -13551,7 +13551,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallfileconverter": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "file-converter",
     "content": "File Converter",
     "description": "File Converter converts and compresses files from the Windows Explorer context menu.",
@@ -13596,7 +13596,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallfoobar": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "foobar2000",
     "content": "foobar2000 (Music Player)",
     "description": "foobar2000 is a highly customizable and extensible music player for Windows, known for its modular design and advanced features.",
@@ -13632,7 +13632,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallgimp": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "gimp",
     "content": "GIMP (Image Editor)",
     "description": "GIMP is a versatile open-source raster graphics editor used for tasks such as photo retouching, image editing, and image composition.",
@@ -13704,7 +13704,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallgpuz": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "gpu-z",
     "content": "GPU-Z",
     "description": "GPU-Z provides detailed information about your graphics card and GPU.",
@@ -13713,7 +13713,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallgsudo": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "gsudo",
     "content": "gsudo",
     "description": "gsudo is a sudo equivalent for Windows. It allows you to run commands with elevated administrative privileges directly within the current console window.",
@@ -13740,7 +13740,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallhandbrake": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "handbrake",
     "content": "HandBrake",
     "description": "HandBrake is an open-source video transcoder, allowing you to convert video from nearly any format to a selection of widely supported codecs.",
@@ -13758,7 +13758,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallhwinfo": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "hwinfo",
     "content": "HWiNFO",
     "description": "HWiNFO provides comprehensive hardware information and diagnostics for Windows.",
@@ -13767,7 +13767,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallhwmonitor": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "hwmonitor",
     "content": "HWMonitor",
     "description": "HWMonitor is a hardware monitoring program that reads PC systems main health sensors.",
@@ -13776,7 +13776,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallimhex": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "imhex",
     "content": "ImHex",
     "description": "ImHex is a free and open-source hex editor for reverse engineers and programmers, featuring a custom pattern language for decoding binary formats, a disassembler, and data analysis tools.",
@@ -13785,7 +13785,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallimageglass": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "imageglass",
     "content": "ImageGlass (Image Viewer)",
     "description": "ImageGlass is a versatile image viewer with support for various image formats and a focus on simplicity and speed.",
@@ -13803,7 +13803,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallirfanview": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "irfanview",
     "content": "IrfanView",
     "description": "IrfanView is a lightweight, fast, and free image viewer and editor. Supports multiple formats, batch processing, and powerful plugins.",
@@ -13821,7 +13821,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallitunes": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "itunes",
     "content": "iTunes",
     "description": "iTunes is a media player, media library, and online radio broadcaster application developed by Apple Inc.",
@@ -13857,7 +13857,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstalljellyfinmediaplayer": {
-    "category": "Selfhosted Tools",
+    "category": "Ferramentas proprias",
     "choco": "jellyfin-media-player",
     "content": "Jellyfin Media Player",
     "description": "Jellyfin Media Player is a client application for the Jellyfin media server, providing access to your media library.",
@@ -13866,7 +13866,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstalljellyfinserver": {
-    "category": "Selfhosted Tools",
+    "category": "Ferramentas proprias",
     "choco": "jellyfin",
     "content": "Jellyfin Server",
     "description": "Jellyfin Server is an open-source media server software, allowing you to organize and stream your media library.",
@@ -13911,7 +13911,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallklite": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "k-litecodecpack-standard",
     "content": "K-Lite Codec Standard",
     "description": "K-Lite Codec Pack Standard is a collection of audio and video codecs and related tools, providing essential components for media playback.",
@@ -13920,7 +13920,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallkodi": {
-    "category": "Selfhosted Tools",
+    "category": "Ferramentas proprias",
     "choco": "kodi",
     "content": "Kodi Media Center",
     "description": "Kodi is an open-source media center application that allows you to play and view most videos, music, podcasts, and other digital media files.",
@@ -13956,7 +13956,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstalllocalsend": {
-    "category": "Selfhosted Tools",
+    "category": "Ferramentas proprias",
     "choco": "localsend.install",
     "content": "LocalSend",
     "description": "An open-source cross-platform alternative to AirDrop.",
@@ -13965,7 +13965,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallmpc-qt": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "mpc-qt",
     "content": "mpc-qt",
     "description": "Media Player Classic Qute Theater",
@@ -13974,7 +13974,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallmpv": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "content": "mpv",
     "description": "mpv is a free, open source, and cross-platform media player supporting a wide variety of media formats, codecs, and subtitle types.",
     "link": "https://mpv.io/",
@@ -14009,7 +14009,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallmoonlight": {
-    "category": "Selfhosted Tools",
+    "category": "Ferramentas proprias",
     "choco": "moonlight-qt",
     "content": "Moonlight/GameStream Client",
     "description": "Moonlight/GameStream Client allows you to stream PC games to other devices over your local network.",
@@ -14018,7 +14018,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallmpchc": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "mpc-hc-clsid2",
     "content": "Media Player Classic - Home Cinema",
     "description": "Media Player Classic - Home Cinema (MPC-HC) is a free and open-source video and audio player for Windows. MPC-HC is based on the original Guliverkli project and contains many additional features and bug fixes.",
@@ -14036,7 +14036,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallmsiafterburner": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "msiafterburner",
     "content": "MSI Afterburner",
     "description": "MSI Afterburner is a graphics card overclocking utility with advanced features.",
@@ -14045,7 +14045,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallmullvadvpn": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "mullvad-app",
     "content": "Mullvad VPN",
     "description": "This is the VPN client software for the Mullvad VPN service.",
@@ -14056,14 +14056,14 @@ $sync.configs.applications = @'
   "WPFInstallmullvadbrowser": {
     "category": "Browsers",
     "choco": "na",
-    "content": "Mullvad Browser",
-    "description": "Mullvad Browser is a privacy-focused web browser, developed in partnership with the Tor Project.",
+    "content": "Mullvad Procurarr",
+    "description": "Mullvad Procurarr is a privacy-focused web browser, developed in partnership with the Tor Project.",
     "link": "https://mullvad.net/browser",
-    "winget": "MullvadVPN.MullvadBrowser",
+    "winget": "MullvadVPN.MullvadProcurarr",
     "foss": true
   },
   "WPFInstallnomacs": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "nomacs",
     "content": "nomacs",
     "description": "nomacs is a free, open-source image viewer, which supports multiple platforms. You can use it for viewing all common image formats, including RAW and .psd images.",
@@ -14081,7 +14081,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallnetbird": {
-    "category": "Selfhosted Tools",
+    "category": "Ferramentas proprias",
     "choco": "netbird",
     "content": "NetBird",
     "description": "NetBird is an open-source alternative comparable to TailScale that can be connected to a self-hosted server.",
@@ -14090,7 +14090,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstalltailscale": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "tailscale",
     "content": "Tailscale",
     "description": "The Tailscale client allows you to connect all your devices using WireGuard®, without the hassle. Tailscale makes it as easy as installing an app and signing in.",
@@ -14117,7 +14117,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallnextclouddesktop": {
-    "category": "Selfhosted Tools",
+    "category": "Ferramentas proprias",
     "choco": "nextcloud-client",
     "content": "Nextcloud Desktop",
     "description": "Nextcloud Desktop is the official desktop client for the Nextcloud file synchronization and sharing platform.",
@@ -14126,7 +14126,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallnmap": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "nmap",
     "content": "Nmap",
     "description": "Nmap (Network Mapper) is an open-source tool for network exploration and security auditing. It discovers devices on a network and provides information about their ports and services.",
@@ -14170,7 +14170,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallnuget": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "nuget.commandline",
     "content": "NuGet",
     "description": "NuGet is a package manager for the .NET framework, enabling developers to manage and share libraries in their .NET applications.",
@@ -14188,7 +14188,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallobs": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "obs-studio",
     "content": "OBS Studio",
     "description": "OBS Studio is a free and open-source software for video recording and live streaming. It supports real-time video/audio capturing and mixing, making it popular among content creators.",
@@ -14215,7 +14215,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallonedrive": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "onedrive",
     "content": "OneDrive",
     "description": "OneDrive is a cloud storage service provided by Microsoft, allowing users to store and share files securely across devices.",
@@ -14260,7 +14260,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallOpenVPN": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "openvpn-connect",
     "content": "OpenVPN Connect",
     "description": "OpenVPN Connect is a VPN client that allows you to connect securely to a VPN server. It provides a secure and encrypted connection for protecting your online privacy.",
@@ -14281,13 +14281,13 @@ $sync.configs.applications = @'
     "category": "Utilities",
     "choco": "na",
     "content": "Policy Plus",
-    "description": "Local Group Policy Editor plus more, for all Windows editions.",
+    "description": "Local Group Policy Editor plus more, for all Edicao do Windowss.",
     "link": "https://github.com/Fleex255/PolicyPlus",
     "winget": "Fleex255.PolicyPlus",
     "foss": true
   },
   "WPFInstallprocessexplorer": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "procexp",
     "content": "Process Explorer",
     "description": "Process Explorer is a task manager and system monitor.",
@@ -14296,7 +14296,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallPaintdotnet": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "paint.net",
     "content": "Paint.NET",
     "description": "Paint.NET is a free image and photo editing software for Windows. It features an intuitive user interface and supports a wide range of powerful editing tools.",
@@ -14368,7 +14368,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallplex": {
-    "category": "Selfhosted Tools",
+    "category": "Ferramentas proprias",
     "choco": "plexmediaserver",
     "content": "Plex Media Server",
     "description": "Plex Media Server is a media server software that allows you to organize and stream your media library. It supports various media formats and offers a wide range of features.",
@@ -14377,7 +14377,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallplexdesktop": {
-    "category": "Selfhosted Tools",
+    "category": "Ferramentas proprias",
     "choco": "plex",
     "content": "Plex Desktop",
     "description": "Plex Desktop for Windows is the front end for Plex Media Server.",
@@ -14404,7 +14404,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallpowershell": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "powershell-core",
     "content": "PowerShell",
     "description": "PowerShell is a task automation framework and scripting language designed for system administrators, offering powerful command-line capabilities.",
@@ -14413,7 +14413,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallpowertoys": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "powertoys",
     "content": "PowerToys",
     "description": "PowerToys is a set of utilities for power users to enhance productivity, featuring tools like FancyZones, PowerRename, and more.",
@@ -14476,7 +14476,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallprotonvpn": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "protonvpn",
     "content": "Proton VPN",
     "description": "Proton VPN is a no-logs VPN service that protects your privacy online with features like Secure Core and Tor over VPN.",
@@ -14485,7 +14485,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallprocessmonitor": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "procmon",
     "content": "Process Monitor",
     "description": "SysInternals Process Monitor is an advanced monitoring tool that shows real-time file system, registry, and process/thread activity.",
@@ -14494,7 +14494,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallpstools": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "pstools",
     "content": "PsTools",
     "description": "Microsoft Sysinternals PsTools provides utilities for managing local and remote Windows systems and monitoring processes. PsExec can run processes under the SYSTEM account when the user has local administrative rights on the target system.",
@@ -14503,7 +14503,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallputty": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "putty",
     "content": "PuTTY",
     "description": "PuTTY is a free and open-source terminal emulator, serial console, and network file transfer application. It supports various network protocols such as SSH, Telnet, and SCP.",
@@ -14566,10 +14566,10 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallrufus": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "rufus",
     "content": "Rufus Imager",
-    "description": "Rufus is a utility that helps format and create bootable USB drives, such as USB keys or pen drives.",
+    "description": "Rufus is a utility that helps format and create bootable Unidade USBs, such as USB keys or pen drives.",
     "link": "https://rufus.ie/",
     "winget": "Rufus.Rufus",
     "foss": true
@@ -14593,7 +14593,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallsharex": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "sharex",
     "content": "ShareX (Screenshots)",
     "description": "ShareX is a free and open-source screen capture and file sharing tool. It supports various capture methods and offers advanced features for editing and sharing screenshots.",
@@ -14611,7 +14611,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallsysteminformer": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "systeminformer",
     "content": "System Informer",
     "description": "A free, powerful, multi-purpose tool that helps you monitor system resources, debug software and detect malware.",
@@ -14647,7 +14647,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallsimplewall": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "simplewall",
     "content": "Simplewall",
     "description": "Simplewall is a free and open-source firewall application for Windows. It allows users to control and manage the inbound and outbound network traffic of applications.",
@@ -14719,7 +14719,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallsunshine": {
-    "category": "Selfhosted Tools",
+    "category": "Ferramentas proprias",
     "choco": "sunshine",
     "content": "Sunshine/GameStream Server",
     "description": "Sunshine is a GameStream server that allows you to remotely play PC games on Android devices, offering low-latency streaming.",
@@ -14728,7 +14728,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallsynctrayzor": {
-    "category": "Selfhosted Tools",
+    "category": "Ferramentas proprias",
     "choco": "synctrayzor",
     "content": "SyncTrayzor",
     "description": "SyncTrayzor is a Windows tray utility that bundles and wraps Syncthing, making it behave like a native application to easily manage and monitor file synchronization.",
@@ -14736,7 +14736,7 @@ $sync.configs.applications = @'
     "winget": "GermanCoding.SyncTrayzor"
   },
   "WPFInstallsyncthing": {
-    "category": "Selfhosted Tools",
+    "category": "Ferramentas proprias",
     "choco": "syncthing",
     "content": "Syncthing (CLI / Web UI)",
     "description": "Syncthing is a decentralized, peer-to-peer file synchronization tool that securely syncs files directly across devices without cloud servers, managed via a local web interface.",
@@ -14745,7 +14745,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstalltcpview": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "tcpview",
     "content": "TCPView",
     "description": "SysInternals TCPView is a network monitoring tool that displays a detailed list of all TCP and UDP endpoints on your system.",
@@ -14799,7 +14799,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallterminal": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "microsoft-windows-terminal",
     "content": "Windows Terminal",
     "description": "Windows Terminal is a modern, fast, and efficient terminal application for command-line users, supporting multiple tabs, panes, and more.",
@@ -14828,10 +14828,10 @@ $sync.configs.applications = @'
   "WPFInstalltor": {
     "category": "Browsers",
     "choco": "tor-browser",
-    "content": "Tor Browser",
-    "description": "Tor Browser is designed for anonymous web browsing, utilizing the Tor network to protect user privacy and security.",
+    "content": "Tor Procurarr",
+    "description": "Tor Procurarr is designed for anonymous web browsing, utilizing the Tor network to protect user privacy and security.",
     "link": "https://www.torproject.org/",
-    "winget": "TorProject.TorBrowser",
+    "winget": "TorProject.TorProcurarr",
     "foss": true
   },
   "WPFInstalltotalcommander": {
@@ -14907,7 +14907,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallvc2015_32": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "vcredist2015",
     "content": "Visual C++ 2015-2022 32-bit",
     "description": "Visual C++ 2015-2022 32-bit redistributable package installs runtime components of Visual C++ libraries required to run 32-bit applications.",
@@ -14916,7 +14916,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallvc2015_64": {
-    "category": "Microsoft Tools",
+    "category": "Ferramentas Microsoft",
     "choco": "vcredist2015",
     "content": "Visual C++ 2015-2022 64-bit",
     "description": "Visual C++ 2015-2022 64-bit redistributable package installs runtime components of Visual C++ libraries required to run 64-bit applications.",
@@ -14925,10 +14925,10 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallventoy": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "ventoy",
     "content": "Ventoy",
-    "description": "Ventoy is an open-source tool for creating bootable USB drives. It supports multiple ISO files on a single USB drive, making it a versatile solution for installing operating systems.",
+    "description": "Ventoy is an open-source tool for creating bootable Unidade USBs. It supports multiple Arquivo ISOs on a single Unidade USB, making it a versatile solution for installing operating systems.",
     "link": "https://www.ventoy.net/",
     "winget": "Ventoy.Ventoy",
     "foss": true
@@ -14979,7 +14979,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallvlc": {
-    "category": "Multimedia Tools",
+    "category": "Multimedia",
     "choco": "vlc",
     "content": "VLC (Video Player)",
     "description": "VLC Media Player is a free and open-source multimedia player that supports a wide range of audio and video formats. It is known for its versatility and cross-platform compatibility.",
@@ -15051,7 +15051,7 @@ $sync.configs.applications = @'
     "foss": false
   },
   "WPFInstallwinscp": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "winscp",
     "content": "WinSCP",
     "description": "WinSCP is a popular open-source SFTP, FTP, and SCP client for Windows. It allows secure file transfers between a local and a remote computer.",
@@ -15060,7 +15060,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallwireguard": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "wireguard",
     "content": "WireGuard",
     "description": "WireGuard is a fast and modern VPN (Virtual Private Network) protocol. It aims to be simpler and more efficient than other VPN protocols, providing secure and reliable connections.",
@@ -15069,7 +15069,7 @@ $sync.configs.applications = @'
     "foss": true
   },
   "WPFInstallwireshark": {
-    "category": "Pro Tools",
+    "category": "Ferramentas avancadas",
     "choco": "wireshark",
     "content": "Wireshark",
     "description": "Wireshark is a widely-used open-source network protocol analyzer. It allows users to capture and analyze network traffic in real-time, providing detailed insights into network activities.",
@@ -15166,13 +15166,13 @@ $sync.configs.applications = @'
     "winget": "xM4ddy.OFGB",
     "foss": true
   },
-  "WPFInstallZenBrowser": {
+  "WPFInstallZenProcurarr": {
     "category": "Browsers",
     "choco": "na",
-    "content": "Zen Browser",
+    "content": "Zen Procurarr",
     "description": "The modern, privacy-focused, performance-driven browser built on Firefox.",
     "link": "https://zen-browser.app/",
-    "winget": "Zen-Team.Zen-Browser",
+    "winget": "Zen-Team.Zen-Procurarr",
     "foss": true
   },
   "WPFInstallZed": {
@@ -15401,17 +15401,17 @@ $sync.configs.appx = @'
   "WPFAppxMicrosoft_WindowsCrossDevice": {
     "Category": "Microsoft Ecosystem",
     "Content": "Mobile Devices",
-    "Description": "Manages system-level background connectivity with paired mobile devices. Removing this may disable cross-device features such as phone screen mirroring, file transfer, and mobile hotspot handoff integrated into Windows Settings.",
+    "Description": "Manages system-level background connectivity with paired mobile devices. Removing this may disable cross-device features such as phone screen mirroring, file transfer, and mobile hotspot handoff integrated into Windows Configuracoes.",
     "Panel": "0",
     "PackageId": "MicrosoftWindows.CrossDevice",
     "StoreId": "9NTXGKQ8P7N0"
   },
-  "WPFAppxMicrosoft_Todos": {
+  "WPFAppxMicrosoft_All": {
     "Category": "Utilities & Productivity",
     "Content": "To Do",
     "Description": "Creates, tracks, and synchronizes personal tasks, smart lists, and daily reminders.",
     "Panel": "0",
-    "PackageId": "Microsoft.Todos",
+    "PackageId": "Microsoft.All",
     "StoreId": "9NBLGGH5R558"
   },
   "WPFAppxMicrosoft_PowerAutomateDesktop": {
@@ -15743,7 +15743,7 @@ $sync.configs.feature = @'
   },
   "WPFFeatureEnableLegacyRecovery": {
     "Content": "Legacy F8 Boot Recovery - Enable",
-    "Description": "Enables Advanced Boot Options screen that lets you start Windows in advanced troubleshooting modes.",
+    "Description": "EnablesAdvancedBoot Options screen that lets you start Windows in advanced troubleshooting modes.",
     "category": "Features",
     "panel": "1",
     "feature": [],
@@ -15754,7 +15754,7 @@ $sync.configs.feature = @'
   },
   "WPFFeatureDisableLegacyRecovery": {
     "Content": "Legacy F8 Boot Recovery - Disable",
-    "Description": "Disables Advanced Boot Options screen that lets you start Windows in advanced troubleshooting modes.",
+    "Description": "DisablesAdvancedBoot Options screen that lets you start Windows in advanced troubleshooting modes.",
     "category": "Features",
     "panel": "1",
     "feature": [],
@@ -15927,7 +15927,7 @@ $sync.configs.feature = @'
     "link": "https://winutil.christitus.com/code-reference/features/legacy-windows-panels/security"
   },
   "WPFPanelSound": {
-    "Content": "Sound Settings",
+    "Content": "Sound Configuracoes",
     "category": "Legacy Windows Panels",
     "panel": "2",
     "Type": "Button",
@@ -16061,7 +16061,7 @@ $sync.configs.preset = @'
     "WPFAppxMicrosoftCorporationII_QuickAssist",
     "WPFAppxMicrosoft_WindowsSoundRecorder",
     "WPFAppxMicrosoft_MicrosoftStickyNotes",
-    "WPFAppxMicrosoft_Todos",
+    "WPFAppxMicrosoft_All",
     "WPFAppxMicrosoft_MicrosoftSolitaireCollection",
     "WPFAppxMicrosoft_PowerAutomateDesktop",
     "WPFAppxMicrosoft_WindowsDevHome",
@@ -16103,8 +16103,8 @@ $sync.configs.themes = @'
     "ToolTipWidth": "300",
     "IconFontSize": "14",
     "IconButtonSize": "35",
-    "SettingsIconFontSize": "18",
-    "CloseIconFontSize": "12",
+    "ConfiguracoesIconFontSize": "18",
+    "FecharIconFontSize": "12",
     "GroupBorderBackgroundColor": "#232629",
     "ButtonFontSize": "12",
     "ButtonFontFamily": "Segoe UI",
@@ -16263,7 +16263,7 @@ $sync.configs.tweaks = @'
         "OriginalValue": "1"
       },
       {
-        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FlyoutMenuSettings",
+        "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FlyoutMenuConfiguracoes",
         "Name": "ShowHibernateOption",
         "Value": "0",
         "Type": "DWord",
@@ -16402,7 +16402,7 @@ $sync.configs.tweaks = @'
     "link": "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/svchostsplitting"
   },
   "WPFTweaksBraveDebloat": {
-    "Content": "Brave Browser - Debloat",
+    "Content": "Brave Procurarr - Debloat",
     "Description": "Disables various annoyances like Brave Rewards, Leo AI, Crypto Wallet and VPN.",
     "category": "z__Advanced Tweaks - CAUTION",
     "panel": "1",
@@ -16637,7 +16637,7 @@ $sync.configs.tweaks = @'
       },
       {
         "Path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
-        "Name": "DefaultBrowserSettingsCampaignEnabled",
+        "Name": "DefaultProcurarrConfiguracoesCampaignEnabled",
         "Value": "0",
         "Type": "DWord",
         "OriginalValue": "<RemoveEntry>"
@@ -16694,7 +16694,7 @@ $sync.configs.tweaks = @'
         "OriginalValue": "<RemoveEntry>"
       },
       {
-        "Path": "HKCU:\\Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy",
+        "Path": "HKCU:\\Software\\Microsoft\\Speech_OneCore\\Configuracoes\\OnlineSpeechPrivacy",
         "Name": "HasAccepted",
         "Value": "0",
         "Type": "DWord",
@@ -16729,7 +16729,7 @@ $sync.configs.tweaks = @'
         "OriginalValue": "<RemoveEntry>"
       },
       {
-        "Path": "HKCU:\\Software\\Microsoft\\Personalization\\Settings",
+        "Path": "HKCU:\\Software\\Microsoft\\Personalization\\Configuracoes",
         "Name": "AcceptedPrivacyPolicy",
         "Value": "0",
         "Type": "DWord",
@@ -17005,7 +17005,7 @@ $sync.configs.tweaks = @'
     "panel": "1",
     "registry": [
       {
-        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings",
+        "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperConfiguracoes",
         "Name": "TaskbarEndTask",
         "Value": "1",
         "Type": "DWord",
@@ -17038,7 +17038,7 @@ $sync.configs.tweaks = @'
     "registry": [
       {
         "Path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
-        "Name": "SettingsPageVisibility",
+        "Name": "ConfiguracoesPageVisibility",
         "Value": "hide:aicomponents",
         "Type": "String",
         "OriginalValue": "<RemoveEntry>"
@@ -17301,10 +17301,10 @@ $sync.configs.tweaks = @'
     "category": "Essential Tweaks",
     "panel": "1",
     "InvokeScript": [
-      "\r\n      # Previously detected folders\r\n      $bags = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\"\r\n\r\n      # Folder types lookup table\r\n      $bagMRU = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\BagMRU\"\r\n\r\n      # Flush Explorer view database\r\n      Remove-Item -Path $bags -Recurse -Force\r\n      Write-Host \"Removed $bags\"\r\n\r\n      Remove-Item -Path $bagMRU -Recurse -Force\r\n      Write-Host \"Removed $bagMRU\"\r\n\r\n      # Every folder\r\n      $allFolders = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell\"\r\n\r\n      if (!(Test-Path $allFolders)) {\r\n        New-Item -Path $allFolders -Force\r\n        Write-Host \"Created $allFolders\"\r\n      }\r\n\r\n      # Generic view\r\n      New-ItemProperty -Path $allFolders -Name \"FolderType\" -Value \"NotSpecified\" -PropertyType String -Force\r\n      Write-Host \"Set FolderType to NotSpecified\"\r\n\r\n      Write-Host Please sign out and back in, or restart your computer to apply the changes!\r\n      "
+      "\r\n      # Previously detected folders\r\n      $bags = \"HKCU:\\Software\\Classes\\Local Configuracoes\\Software\\Microsoft\\Windows\\Shell\\Bags\"\r\n\r\n      # Folder types lookup table\r\n      $bagMRU = \"HKCU:\\Software\\Classes\\Local Configuracoes\\Software\\Microsoft\\Windows\\Shell\\BagMRU\"\r\n\r\n      # Flush Explorer view database\r\n      Remove-Item -Path $bags -Recurse -Force\r\n      Write-Host \"Removed $bags\"\r\n\r\n      Remove-Item -Path $bagMRU -Recurse -Force\r\n      Write-Host \"Removed $bagMRU\"\r\n\r\n      # Every folder\r\n      $allFolders = \"HKCU:\\Software\\Classes\\Local Configuracoes\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell\"\r\n\r\n      if (!(Test-Path $allFolders)) {\r\n        New-Item -Path $allFolders -Force\r\n        Write-Host \"Created $allFolders\"\r\n      }\r\n\r\n      # Generic view\r\n      New-ItemProperty -Path $allFolders -Name \"FolderType\" -Value \"NotSpecified\" -PropertyType String -Force\r\n      Write-Host \"Set FolderType to NotSpecified\"\r\n\r\n      Write-Host Please sign out and back in, or restart your computer to apply the changes!\r\n      "
     ],
     "UndoScript": [
-      "\r\n      # Previously detected folders\r\n      $bags = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\"\r\n\r\n      # Folder types lookup table\r\n      $bagMRU = \"HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\BagMRU\"\r\n\r\n      # Flush Explorer view database\r\n      Remove-Item -Path $bags -Recurse -Force\r\n      Write-Host \"Removed $bags\"\r\n\r\n      Remove-Item -Path $bagMRU -Recurse -Force\r\n      Write-Host \"Removed $bagMRU\"\r\n\r\n      Write-Host Please sign out and back in, or restart your computer to apply the changes!\r\n      "
+      "\r\n      # Previously detected folders\r\n      $bags = \"HKCU:\\Software\\Classes\\Local Configuracoes\\Software\\Microsoft\\Windows\\Shell\\Bags\"\r\n\r\n      # Folder types lookup table\r\n      $bagMRU = \"HKCU:\\Software\\Classes\\Local Configuracoes\\Software\\Microsoft\\Windows\\Shell\\BagMRU\"\r\n\r\n      # Flush Explorer view database\r\n      Remove-Item -Path $bags -Recurse -Force\r\n      Write-Host \"Removed $bags\"\r\n\r\n      Remove-Item -Path $bagMRU -Recurse -Force\r\n      Write-Host \"Removed $bagMRU\"\r\n\r\n      Write-Host Please sign out and back in, or restart your computer to apply the changes!\r\n      "
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/disableexplorerautodiscovery"
   },
@@ -17634,7 +17634,7 @@ $sync.configs.tweaks = @'
     "Type": "Toggle",
     "registry": [
       {
-        "Path": "HKCU:\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
+        "Path": "HKCU:\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerConfiguracoes\\f15576e8-98b7-4186-b944-eafa664402d9",
         "Name": "ACSettingIndex",
         "Value": "1",
         "Type": "DWord",
@@ -17662,16 +17662,16 @@ $sync.configs.tweaks = @'
     ],
     "link": "https://winutil.christitus.com/code-reference/tweaks/customize-preferences/s3sleep"
   },
-  "WPFToggleHideSettingsHome": {
-    "Content": "Settings Home Page",
-    "Description": "Toggles the Home Page in the Windows Settings app.",
+  "WPFToggleHideConfiguracoesHome": {
+    "Content": "Configuracoes Home Page",
+    "Description": "Toggles the Home Page in the Windows Configuracoes app.",
     "category": "Customize Preferences",
     "panel": "2",
     "Type": "Toggle",
     "registry": [
       {
         "Path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
-        "Name": "SettingsPageVisibility",
+        "Name": "ConfiguracoesPageVisibility",
         "Value": "show:home",
         "Type": "String",
         "OriginalValue": "hide:home",
@@ -18167,7 +18167,7 @@ $sync.configs.icons = @'
   "xournal": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAwFBMVEXd2NakjyGdkFdaWlvynWOmp6OkpKP8dBxxcXHty7RljbonJSZjYl6cttLLy8vbxS/mki2/vz+PeFyzs7RQdqaqnV6NczOZmZnOzs7Nzc18oci6unaqnXHeuKC6ydt9binWzaRxYitycnLX1K7//3+HdzK/fz/TxpHBtHX/qqr//wCAd1Y+baQAAADo6Oj29vb9ZQO3t7fY2NibmpjHx8j///+oqKh+fn6KqMrOtyx0mcKMh22IiIdli7j5lVLyt5De+K78AAAAQHRSTlPu+u0Z/OQV//D//xWk/5r9/gTkmv+n3VlpFv8DV///b104TSoCYASMuwMBvP8A/v7//P7+/gH9A//+//7+////XwqUrwAAA0xJREFUeNqVlolyozgQhiWZw0DsYGMnduJcM7MzeyEQCMzt93+rbUkcwvHM1HbSVVj8H92tblSgcLDnzXP4ffNX9rz5Fm425wz8G/h585yB/z3IUPg/rQeO2fFPvLf2+Ie1J++LPTl9JeT0Tsj7iRhfT2RvZdlVBA+X2MP3ZIHLPVz/8VGWb/uyPL2V5cdbiT/mEaxDsMf3+A7fP2x7v/PL7UMpHP/zcI+3wdrSgDNLGACmcmLikhAfvPTBsUlgmSc64JlciFNwIsTgtQSw8BqWa8YWGrBgAGCS9k7Aa4xr4aT3KyB38rROU+EEvB69acDrbd2wfA4k9IYh+EcUJQlCCc29GUCj3xmbAezX4tcVjdjUhyxcDwAyDAONOqezDQiNqqpFEQu8CUC8lxhxHI/ExY7tjkavbrUCgCMvPI9AMmgAiDtVkGPHse1Eq9atKlcAQqlq8EaAihCxMV4atGjd4qktaJSMgIgzAFBELJ+rgoHedYtCBNCATAcU4SOZUIeKnftUVKvVLwCpjA3H1/TFq0hRB0y9byIX2xa7Vexa0FcFdIFKILwJoE4UHvtO8W9bQf472FMKgDls6xVAVVLxZbXbgb5qWx7JyWKPPwNk3fHWbcUfR0jpbwEyVaq697BrC+jZazTObj4HxvUIQUb+VuifCjTNepR/GYGFBsiaO96Cvmp4pAGQktUDa65FgIT8l8oF/RY6ob1OHFkQQgCeBsgtMgqlF73QgbMEICPEp7eyg5Fmu2pVmWoOdWAhgfMMgITsCzfdqqBiOqAdE2CeB8AcAbFDHWeJWcAP+UJMZXB+hKoVMJwZsmWGkTO14Pi2rUXg1ifAkVNkvCg6SZwXniTDTc4+AWrsOgcuQccH65lkBLwBEAFUDlLOlA1Ikl8DsgJdnwuTiAIW4UIByx54sfvezgHeA6kCwhGg6HJRmygrYGyWU0KbKYI2SqMlk/UrjaciZEFz8+ymczkAX/rho3D4p7831vD+1AiWbEr458aXwXBULnNlswdqC8NtVXQWWsGdsjRtwJaawU/QL9Xt4KhqGO14OKzX62BN+zoTigJYOBys60+HTFm/ZD0+rhHY+nFUZpNi9nEyMuF8Nfv8cTIzK7PUA60bD/gPHpRk4cKhGNEAAAAASUVORK5CYII=",
   "yarn": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAwFBMVEUrjboAAAAwkLwulcQahLXy+PpztNEAf3/S5vBVpMg6f7kri7hGnMORxNsA//+11+cohK4ZVXEtlMMAf/8leqEAVaoaWHQidJpmrc0ohbAAqqoAAP8bSmYngqnC3uujzeELfLAgZYMzmcwA/wBVqqrh7vUskb5/f/8eZYZ///+Fvdcld50zmZkPKjIpiLMgao0dZYQPHi4nf6gcVVUOKkYeYX8leZ8PHx8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACy3k7YAAAAQHRSTlP+AP7+////Av//B8n//wH/pyrTAosDDlP/cQMBDkb///9WBQED/9ICIgL/fgUQnCZVEEcJEiKAEAAAAAAAAAAAxfAZpQAAAsBJREFUeNqtVoly2jAQlVZaW8I2xtwknE0ICWnOXv//Z11J2F4Zks603RkGjPftrbcS8oKkkx7JJL2+8E50nvu38fNt/3PAF/pMq93jIMsGj7tqevrrI0Aq5dNqLBQoL6DEePXL/30R0Cfvi4z0RCOEzBbhzTlgJOXsTinREaWGM/+yCxjJ6fO5eoA8T1tEDbiSL8NYnUWmhi+kEAH6suqa19wJVLLPAam879gX+RyYEzW8PxXLA9KH3p2Kw7GIhoel7noPaQuQAxWpa21KwCJKfSAbwEjOIvsakhLzbYGYcB8zXyoHODxliptPENdkXR1L5C6yp0MAfJWLKKANFt4ubHO03MWCVAlwLZetAxA54lyffsM+0QyQLUlZUEdWzIEueXEMBwj1TsouhzEDAHKdfQwYhxy+RVOA8/YRKDo+u4LOh7ihoeA1NUWt47qXx2NYyRuRylceEdU0P7kAXWA8LvAqUzGRj7wJwjCrWPCIyMNPORG9aCx0icAcQOdkDGSPAKwLLqCTUZdBEjugTnQAFFDJU950z14ANCG5NtvGKGgbV/UUEkvaRcTLrjd7/03SdG7Cy9oF1A51fVphR2WNGucGqdNFofPkaFnjiBqbOiZooz7pdbm1ayTx8wJiKePhM5soSaDRLdDMYbsxbPja8YZO4UEbpAHfajDGpaFWfrzZATrr1DEhekoM+nGpD1B7RClkb0hx+sjXWNroiDYk4IfBjVDwA16dcrChrJB9P5zRzL7YahHoSJPavHRMI0LfGM20RFZgWRi0ALm1ydGlTDnAGZExqkxKU/rCk5hNrmt1IldOlS0Zk4YWNkmszcHxNzRk/IOTsad7CIkLCPGLOvaLdB8vlHY8Gdlf/evKCktx+NFSnPyPtRsW+9t7u9iVW+xvHy/2+uqwrHZjd3UY76rlH64Of3E58XL92fXnN2UBJxtEZOG8AAAAAElFTkSuQmCC",
   "Zed": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAwFBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALOy8QAAAAQHRSTlMC+k1xLsetjAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPxWmQwAAATlJREFUeNq9lkkCAyEIBEdo5f8/TlxQcRtzCecqWaJMnuc/wcFfBCkO7+5CjVvecanHuUCgc6QqUBPQe5e2IvzC1wzgbUjPq8B3E6oCrvkipFnxNB0mHvkm0Hu/VuAVLxM/ZICNBW8Ff+53EnDBT0KoseZHIRzmcxZkw++E3fk7YXv+RjjwoyDnetZ36cgvBHabi7URIi/PvWDOB14Fcz6yYDUr2PpBnYBnsZfSgwwi8t0V+ZF2wmKR6erwPoQoLYXQFlldNVHIeZJAmwypX32cfZsqoHwcAs7zhxaGl33SCZiFVD+bXabVURbICGJevk9dx7bjfJlK61jzvsOzwInMeRovdbtPRZVZNUHO9/kZBb7im0CxbgyTGSLxKozfHq9da9/anf5KNLBruvFfI3QhI6dDw5/+x3wA2dMLeYI6tAkAAAAASUVORK5CYII=",
-  "ZenBrowser": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAwFBMVEX39egAAADw7uEWFhfr6dz///8mJibx8OMICAnX1ss3NzXo5di6ua///77i4uKXlo5oaGNWVlNJSUZ4d3KKiYPGxLqko5utq6LOzcKDgnx/f3piYl3c29FBQD7m5tmgn5eqqqq8uq5ra2sgHx/Ix7y/v7/S0siRjYeVlYrh39PV2sqZmY6Af3r//9/U1M3T073h4dW5uari4sZgX1zZ2c1VVVXBv7TBv7XExLcgHyDQzsYfICDNzcAAAAAAAAAAAAApkhpVAAAAQHRSTlP+AP3//gP/w////7P/Awn//////////////wj/r//K/wNsE/+HBHYnGP8xMv8ISCM9Mwn/nAx1/yf/g/8pAAAAGDpTywAAA15JREFUeNqVVoeW4ygQbAFiBWZOgKLDpM35cr7//66rBstGnt2Z3X7PsgRddCoaqMpS3726ekRe1Ue9irJ69bTU9RmA1zf3m8fkcL+rqt0CqKsfD/SUiNe/J0eI9X/C91oUpPjENNHhLSMIvv1HpIqllPjCK6scqt0uuXQo9AW/KuPc5Ob0KgrEa5gA4A2Vg6RGb7WEaLu/VYVxuPYcLl1VL08AeKq2Vhaityr5n6fpvrqjutqcliBySV1fB+/DdbJjJ1oWFLSprgB4dhzAc8sqsU3ek5rbyN8dnRSeVfUZgIdvNFYsMiNgUTeeFo0SAE876HvFar0PYd87DtkD0eU41gBFo9RsnqYomyQyjsRu6qZNuVoBBBn9Qvq0ZKN9O02t100y2EmtTdZZATqEi7SGRm5NjsBsdROBQOj+EsAGtHRE+0a7VGvDTjjbBKIBvs5J6QxQnNFfidqk/67TEA9DA/tPnnOrSoBIdh0py/ODtq1zrWWLbWMNOdQvVfwEUDRrHrtt8DAcO4tnRyKnCNUYmIcFYJJyz5XriUJkkjJtY2QTIfk0XgBaKT+Sum4cDLjMUIVoZ/xgtJeyXwEEx9wiU9LQpNXCBKVHzp7h5bpVDCcAJsczQNj2q4Bk9J2VA7kXZgEY5HiWXwKoPESxQWya3eVGQC2MTVzsju2vg0aqkZKOqdxyNrlVGBhF4rBQSEVaucSpNkjJ3zPoIZmlyDQSapgweDD91lwKHAQFzjrzMwSbuJ4G4G9goysuTan8hncL1u33vp8zdGDrXLcLtgqMbtmPZm9OTSdVmDPIVLrcD7zhBsJfY/uBN+fc20a2md1py60BHMW/mhkdsTltjBYbNYKvxnIED3ZcKhNMD9z6goYyAh+x7Ax9rKMethlwDQjdps3ppsmlUG65m/2Z2XgByAgt43TqpsoFDOgjex8AMGxSq7Pd6IbBjV3qm9Es/fgBgCd6fezCy38vTv17AWyK1sg1K9q35Y5TtM4NAHfVH8UQb0wxoFPGGHzulcUkvQQAh6MQ5eEn6Gtfij6kM676pzzizkcbTsbVMB9yDNjVz29IkVhjxNpSzsj7us7H7l839C3yOR+7jHj7G4knznW6+Xk52NPVof70w6PyS328keTLya76lttJcZv5DvkfvCIvpGguHF4AAAAASUVORK5CYII=",
+  "ZenProcurarr": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAwFBMVEX39egAAADw7uEWFhfr6dz///8mJibx8OMICAnX1ss3NzXo5di6ua///77i4uKXlo5oaGNWVlNJSUZ4d3KKiYPGxLqko5utq6LOzcKDgnx/f3piYl3c29FBQD7m5tmgn5eqqqq8uq5ra2sgHx/Ix7y/v7/S0siRjYeVlYrh39PV2sqZmY6Af3r//9/U1M3T073h4dW5uari4sZgX1zZ2c1VVVXBv7TBv7XExLcgHyDQzsYfICDNzcAAAAAAAAAAAAApkhpVAAAAQHRSTlP+AP3//gP/w////7P/Awn//////////////wj/r//K/wNsE/+HBHYnGP8xMv8ISCM9Mwn/nAx1/yf/g/8pAAAAGDpTywAAA15JREFUeNqVVoeW4ygQbAFiBWZOgKLDpM35cr7//66rBstGnt2Z3X7PsgRddCoaqMpS3726ekRe1Ue9irJ69bTU9RmA1zf3m8fkcL+rqt0CqKsfD/SUiNe/J0eI9X/C91oUpPjENNHhLSMIvv1HpIqllPjCK6scqt0uuXQo9AW/KuPc5Ob0KgrEa5gA4A2Vg6RGb7WEaLu/VYVxuPYcLl1VL08AeKq2Vhaityr5n6fpvrqjutqcliBySV1fB+/DdbJjJ1oWFLSprgB4dhzAc8sqsU3ek5rbyN8dnRSeVfUZgIdvNFYsMiNgUTeeFo0SAE876HvFar0PYd87DtkD0eU41gBFo9RsnqYomyQyjsRu6qZNuVoBBBn9Qvq0ZKN9O02t100y2EmtTdZZATqEi7SGRm5NjsBsdROBQOj+EsAGtHRE+0a7VGvDTjjbBKIBvs5J6QxQnNFfidqk/67TEA9DA/tPnnOrSoBIdh0py/ODtq1zrWWLbWMNOdQvVfwEUDRrHrtt8DAcO4tnRyKnCNUYmIcFYJJyz5XriUJkkjJtY2QTIfk0XgBaKT+Sum4cDLjMUIVoZ/xgtJeyXwEEx9wiU9LQpNXCBKVHzp7h5bpVDCcAJsczQNj2q4Bk9J2VA7kXZgEY5HiWXwKoPESxQWya3eVGQC2MTVzsju2vg0aqkZKOqdxyNrlVGBhF4rBQSEVaucSpNkjJ3zPoIZmlyDQSapgweDD91lwKHAQFzjrzMwSbuJ4G4G9goysuTan8hncL1u33vp8zdGDrXLcLtgqMbtmPZm9OTSdVmDPIVLrcD7zhBsJfY/uBN+fc20a2md1py60BHMW/mhkdsTltjBYbNYKvxnIED3ZcKhNMD9z6goYyAh+x7Ax9rKMethlwDQjdps3ppsmlUG65m/2Z2XgByAgt43TqpsoFDOgjex8AMGxSq7Pd6IbBjV3qm9Es/fgBgCd6fezCy38vTv17AWyK1sg1K9q35Y5TtM4NAHfVH8UQb0wxoFPGGHzulcUkvQQAh6MQ5eEn6Gtfij6kM676pzzizkcbTsbVMB9yDNjVz29IkVhjxNpSzsj7us7H7l839C3yOR+7jHj7G4knznW6+Xk52NPVof70w6PyS328keTLya76lttJcZv5DvkfvCIvpGguHF4AAAAASUVORK5CYII=",
   "zoom": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAwFBMVEUhlvMAAAD8/v4XkfFRrfUAf/8sofoglvAAqv8cg9IA//8QjPDR6vwSWZAAAP93vvgchtY/v/8Xaq4VVnIejecNWJUZecG02/sAf39/f/8XZaQOLEl///8zmf8zmcw/f78fj+Yei+EeiNwfiNsahtYUcq56wPgAHktXsPaJx/gfkuUbeb8cf80AHz8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBbJ1+AAAAQHRSTlP+AP/9/wL/zgORAff/KQH/RgRcCLASUv8CAiARAgUFBM1zoXITJv8R///IVJAQAAAAAAAAAAAAAAAAAAAAAAAAm17NPgAAAadJREFUeNqdlomWgyAMRZMiIFqte7eZ6b7N8v+/N4jaYhUtfee0KuRKkJAA2FVIXRrH8i/s6YSnZ89tP7veMPApf2mQiIzzTCRBWjeZgAXiJRI+3OWL6KKaewFPjr7jjIEmxr53VU8XoIgFhx7xH9X5DFDMBRgk8gfRAC6eODMBjJ/QbQMeBjCoAD0doLjiwwBf1V4pgH4cR+wlcfygDwD3bAxge7wDFAsgYwCBQhESCJfrUYeUU+tlqIAvPMBLOkhTCYSYb5thn6T5U2qbS2OQKxI1M3auji5G7ubqjkXSuJz0b/Oi6aStmbLznalToaKadAomYCINCdwmk3oskiogMAMznzhlY+NcIAGKiRk4+2d1bYAEKbgohkaYtwCBLmwwex3IcAMx8tcBjrE9YO3SyKTPnUkPftYZaa9D+Vm1hSPz7ggyIG/thdNCg8C8C+ixVIfGYxLSgZau1ZubaK2DTwtv446ornV4axtoRPUGst6i9knAOs3YJzL7VGmdjO3TvX1BsS9ZQ0Wx6C2KprLLjWW3Kux/FoX9jaPDG4eT6vizGDj+/AMiaxsEOlmq6gAAAABJRU5ErkJggg==",
   "zotero": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAwFBMVEXr3N7uZmDmmqJrleDiLTjoO0TJZ46wrbLW1tng4OB4d3i4VYVziOiMmde4tar/fz+mpqnxhlHiajx/f//Mq1y8XXlZqdtnetqfn6LYy5ktLS9VqqoZWWj/cXG8rG/IWpGmVXy/X5/ZvsHQXzUAAP/feUejS3ZqarS7u8Cqqv++wM6rV4DdeUvoglAuLkXcyH2XPGe/P3///39///+/v8Rjc8dddIfc3NwA///5+foAAADr6u7tSE/////0VVnJys4R5iocAAAAQHRSTlP1/Pny///ssq5ME+Sr9fUEFrHlBP8HLOFi/xIDEQL/B3YI/5sBoJgDvQP/oXN7C/9xBAICcUBEOwH+AP3/Av/+oZDYuwAAAipJREFUeNqllumWmzAMhQUZEkIaSlsyJWnSdLZO933DC37/txrJECzAJOmZ+4PDgftJlm1kQPyn4FHA9/3qaoW6Wu33ZwBavJkupo3engHskhZYTD9qLi+QafFt0aqbQXsAfJbNQqd5q78ZR6C1z2Mo/ZLx3BFthrg8JshEwoBE6+N+S2gHaDEvy5NEPVn1kJLytOZC397WQCKKM4DY1aBZxRK6ku7NxguEVWBV1VKVIyYvJ0/E+xoADlROqlJh+2pJwL0HcPEJCLrAiwGgGquyF6XgBOCKDjC8ityIRgCeSlXcfwIIaThRwHagXE4aYKd3AwDs+NmccoBWo7+hbQGsYPQfgB/i092N7AGBHVDY8R+Ap+JZ8ByGBQ/8RwBPwST0/9b/PAAo1V0xeQAuxSsxBGRdwHXfT8C9Dwgi9F+EpWReEoxkCCPPBJEMAT8HgPUrNa2bEzbBEL0IgbHAZR9oClYXTkA70qQG/my3tMZdoEnQKCLJEshvoG5MBOQ8gzWxBIH1XxuQydYCK/H57obVEDBV+PnhB2Je5wbbQcJapa+r1nNj4+ch+h2gRxql9UuKn6/RzzJkYuYPT8tF/vwrpeJ9KYExwqRpuF6vESgE662bVPr9kKYfcEbpNmMApjDgT2BofqiYGW/3eF8sKU5vu4HBpxYo4y9ad4+sIsXV7AtsEJyqYnAoIl7M+noX1/q18ZyiydEfhsx3sGd6xK11Mvpzoj165N/MA28cqbQxb6jOAAAAAElFTkSuQmCC"
 }
@@ -19061,9 +19061,9 @@ $inputXML = @'
                                         <ControlTemplate TargetType="ContextMenu">
                                             <Border Background="{DynamicResource MainBackgroundColor}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="5" Padding="5">
                                                 <StackPanel>
-                                                    <MenuItem Command="Cut" Header="Cut"/>
-                                                    <MenuItem Command="Copy" Header="Copy"/>
-                                                    <MenuItem Command="Paste" Header="Paste"/>
+                                                    <MenuItem Command="Recortar" Header="Recortar"/>
+                                                    <MenuItem Command="Copiar" Header="Copiar"/>
+                                                    <MenuItem Command="Colar" Header="Colar"/>
                                                 </StackPanel>
                                             </Border>
                                         </ControlTemplate>
@@ -19328,7 +19328,7 @@ $inputXML = @'
                             Name="SearchBar"
                             Foreground="{DynamicResource MainForegroundColor}" Background="{DynamicResource MainBackgroundColor}"
                             Padding="3,3,30,0"
-                            ToolTip="Press Ctrl-F and type app name to filter application list below. Press Esc to reset the filter"
+                            ToolTip="Pressione Ctrl-F e digite o nome do aplicativo para filtrar a lista. Pressione Esc para limpar o filtro"
                             AutomationProperties.Name="Search">
                         </TextBox>
                         <TextBlock
@@ -19360,10 +19360,10 @@ $inputXML = @'
                         HorizontalAlignment="Right" VerticalAlignment="Center"
                         Margin="0,0,2,0"
                         Visibility="Collapsed"
-                        ToolTip="Running and queued operations"
+                        ToolTip="Operacoes em andamento e na fila"
                         AutomationProperties.Name="Queue">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource SettingsIconFontSize}" VerticalAlignment="Center">&#xE823;</TextBlock>
+                            <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource ConfiguracoesIconFontSize}" VerticalAlignment="Center">&#xE823;</TextBlock>
                             <TextBlock Name="JobQueueCount" FontSize="{DynamicResource ButtonFontSize}" FontWeight="Bold" VerticalAlignment="Center" Margin="3,0,3,0"/>
                         </StackPanel>
                     </Button>
@@ -19389,13 +19389,13 @@ $inputXML = @'
                         BorderBrush="Transparent"
                     Background="Transparent"
                     Foreground="{DynamicResource MainForegroundColor}"
-                    FontSize="{DynamicResource SettingsIconFontSize}"
+                    FontSize="{DynamicResource ConfiguracoesIconFontSize}"
                     Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}"
                     HorizontalAlignment="Right" VerticalAlignment="Center"
                     Margin="0,0,2,0"
                     FontFamily="Segoe MDL2 Assets"
                     Content="N/A"
-                    ToolTip="Change the WinUtil UI Theme"
+                    ToolTip="Alterar o tema do WinUtil"
                     AutomationProperties.Name="Theme"
                 />
                     <Popup Name="ThemePopup"
@@ -19406,17 +19406,17 @@ $inputXML = @'
                         <StackPanel Background="{DynamicResource MainBackgroundColor}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                             <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Auto" Name="AutoThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
                                 <MenuItem.ToolTip>
-                                    <ToolTip Content="Follow the Windows Theme"/>
+                                    <ToolTip Content="Usar o tema do Windows"/>
                                 </MenuItem.ToolTip>
                             </MenuItem>
                             <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Dark" Name="DarkThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
                                 <MenuItem.ToolTip>
-                                    <ToolTip Content="Use Dark Theme"/>
+                                    <ToolTip Content="Usar tema escuro"/>
                                 </MenuItem.ToolTip>
                             </MenuItem>
                             <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Light" Name="LightThemeMenuItem" Foreground="{DynamicResource MainForegroundColor}">
                                 <MenuItem.ToolTip>
-                                    <ToolTip Content="Use Light Theme"/>
+                                    <ToolTip Content="Usar tema claro"/>
                                 </MenuItem.ToolTip>
                             </MenuItem>
                         </StackPanel>
@@ -19428,14 +19428,14 @@ $inputXML = @'
                         BorderBrush="Transparent"
                     Background="Transparent"
                     Foreground="{DynamicResource MainForegroundColor}"
-                    FontSize="{DynamicResource SettingsIconFontSize}"
+                    FontSize="{DynamicResource ConfiguracoesIconFontSize}"
                     Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}"
                     HorizontalAlignment="Right" VerticalAlignment="Center"
                     Margin="0,0,2,0"
                     FontFamily="Segoe MDL2 Assets"
                     Content="&#xE8D3;"
-                    ToolTip="Adjust Font Scaling for Accessibility"
-                    AutomationProperties.Name="Font Scaling"
+                    ToolTip="Ajustar o tamanho da fonte para acessibilidade"
+                    AutomationProperties.Name="Tamanho da fonte"
                 />
                     <Popup Name="FontScalingPopup"
                     IsOpen="False"
@@ -19443,7 +19443,7 @@ $inputXML = @'
                     HorizontalAlignment="Right" VerticalAlignment="Top">
                     <Border Background="{DynamicResource MainBackgroundColor}" BorderBrush="{DynamicResource MainForegroundColor}" BorderThickness="1" CornerRadius="0" Margin="0">
                         <StackPanel Background="{DynamicResource MainBackgroundColor}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MinWidth="200">
-                            <TextBlock Text="Font Scaling"
+                            <TextBlock Text="Tamanho da fonte"
                                        FontSize="{DynamicResource ButtonFontSize}"
                                        Foreground="{DynamicResource MainForegroundColor}"
                                        HorizontalAlignment="Center"
@@ -19467,7 +19467,7 @@ $inputXML = @'
                                         LargeChange="0.25"
                                         Width="120"
                                         VerticalAlignment="Center"
-                                        AutomationProperties.Name="Font Scaling"/>
+                                        AutomationProperties.Name="Tamanho da fonte"/>
                                 <TextBlock Text="Large"
                                            FontSize="{DynamicResource ButtonFontSize}"
                                            Foreground="{DynamicResource MainForegroundColor}"
@@ -19496,39 +19496,39 @@ $inputXML = @'
                     </Border>
                 </Popup>
 
-                    <Button Name="SettingsButton"
+                    <Button Name="ConfiguracoesButton"
                         Style="{StaticResource HoverButtonStyle}"
                         BorderBrush="Transparent"
                     Background="Transparent"
                     Foreground="{DynamicResource MainForegroundColor}"
-                    FontSize="{DynamicResource SettingsIconFontSize}"
+                    FontSize="{DynamicResource ConfiguracoesIconFontSize}"
                     Width="{DynamicResource IconButtonSize}" Height="{DynamicResource IconButtonSize}"
                     HorizontalAlignment="Right" VerticalAlignment="Center"
                     Margin="0,0,2,0"
                     FontFamily="Segoe MDL2 Assets"
-                    ToolTip="Settings"
-                    AutomationProperties.Name="Settings"
+                    ToolTip="Configuracoes"
+                    AutomationProperties.Name="Configuracoes"
                     Content="&#xE713;"/>
-                    <Popup Name="SettingsPopup"
+                    <Popup Name="ConfiguracoesPopup"
                     IsOpen="False"
-                    PlacementTarget="{Binding ElementName=SettingsButton}" Placement="Bottom"
+                    PlacementTarget="{Binding ElementName=ConfiguracoesButton}" Placement="Bottom"
                     HorizontalAlignment="Right" VerticalAlignment="Top">
                     <Border Background="{DynamicResource MainBackgroundColor}" BorderBrush="{DynamicResource MainForegroundColor}" BorderThickness="1" CornerRadius="0" Margin="0">
                         <StackPanel Background="{DynamicResource MainBackgroundColor}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                             <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Import" Name="ImportMenuItem" Foreground="{DynamicResource MainForegroundColor}">
                                 <MenuItem.ToolTip>
-                                    <ToolTip Content="Import Configuration from exported file."/>
+                                    <ToolTip Content="Importar configuracao de um arquivo exportado."/>
                                 </MenuItem.ToolTip>
                             </MenuItem>
                             <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Export" Name="ExportMenuItem" Foreground="{DynamicResource MainForegroundColor}">
                                 <MenuItem.ToolTip>
-                                    <ToolTip Content="Export Selected Elements and copy execution command to clipboard."/>
+                                    <ToolTip Content="Exportar os itens selecionados e copiar o comando de execucao."/>
                                 </MenuItem.ToolTip>
                             </MenuItem>
                             <Separator/>
-                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Export Environment Report" Name="ExportEnvironmentReportMenuItem" Foreground="{DynamicResource MainForegroundColor}">
+                            <MenuItem FontSize="{DynamicResource ButtonFontSize}" Header="Exportar relatorio do sistema" Name="ExportEnvironmentReportMenuItem" Foreground="{DynamicResource MainForegroundColor}">
                                 <MenuItem.ToolTip>
-                                    <ToolTip Content="Export a read-only diagnostics report for troubleshooting."/>
+                                    <ToolTip Content="Exportar um relatorio de diagnostico para solucionar problemas."/>
                                 </MenuItem.ToolTip>
                             </MenuItem>
                             <Separator/>
@@ -19550,10 +19550,10 @@ $inputXML = @'
                         Margin="0"
                         FontFamily="Segoe MDL2 Assets"
                         Foreground="{DynamicResource MainForegroundColor}"
-                        FontSize="{DynamicResource CloseIconFontSize}"
-                        ToolTip="Minimize"
-                        AutomationProperties.Name="Minimize"
-                        Name="WPFMinimizeButton" />
+                        FontSize="{DynamicResource FecharIconFontSize}"
+                        ToolTip="Minimizar"
+                        AutomationProperties.Name="Minimizar"
+                        Name="WPFMinimizarButton" />
                     <Button
                         BorderThickness="0"
                         BorderBrush="Transparent"
@@ -19563,7 +19563,7 @@ $inputXML = @'
                         Margin="0,0,0,0"
                         FontFamily="Segoe MDL2 Assets"
                         Foreground="{DynamicResource MainForegroundColor}"
-                        FontSize="{DynamicResource CloseIconFontSize}"
+                        FontSize="{DynamicResource FecharIconFontSize}"
                         Name="WPFMaximizeButton">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource HoverButtonStyle}">
@@ -19592,16 +19592,16 @@ $inputXML = @'
                         Margin="0"
                         FontFamily="Segoe MDL2 Assets"
                         Foreground="{DynamicResource MainForegroundColor}"
-                        FontSize="{DynamicResource CloseIconFontSize}"
-                        ToolTip="Close"
-                        AutomationProperties.Name="Close"
-                        Name="WPFCloseButton" />
+                        FontSize="{DynamicResource FecharIconFontSize}"
+                        ToolTip="Fechar"
+                        AutomationProperties.Name="Fechar"
+                        Name="WPFFecharButton" />
                 </StackPanel>
             </Grid>
         </Grid>
 
         <TabControl Name="WPFTabNav" Background="Transparent" Width="Auto" Height="Auto" BorderBrush="Transparent" BorderThickness="0" Grid.Row="2" Grid.Column="0" Padding="-1">
-            <TabItem Header="Install" Visibility="Collapsed" Name="WPFTab1">
+            <TabItem Header="Instalar" Visibility="Collapsed" Name="WPFTab1">
                 <Grid Background="Transparent" >
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -19617,18 +19617,18 @@ $inputXML = @'
                                    Background="Transparent"
                                    VerticalAlignment="Center"
                                    Margin="10,0,10,0"
-                                   ToolTip="Filter by category. Ctrl click to select more than one."/>
-                        <ToggleButton Name="WPFSearchChipAll"             Content="All"               Style="{StaticResource FilterChipToggleStyle}" IsChecked="True"/>
-                        <ToggleButton Name="WPFSearchChipBrowsers"        Content="Browsers"          Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipCommunications"  Content="Communications"    Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipDevelopment"     Content="Development"       Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipDocument"        Content="Document"          Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipGames"           Content="Games"             Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipMicrosoftTools"  Content="Microsoft Tools"   Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipMultimediaTools" Content="Multimedia Tools"  Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipProTools"        Content="Pro Tools"         Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipSelfhostedTools" Content="Selfhosted Tools"  Style="{StaticResource FilterChipToggleStyle}"/>
-                        <ToggleButton Name="WPFSearchChipUtilities"       Content="Utilities"         Style="{StaticResource FilterChipToggleStyle}"/>
+                                   ToolTip="Filtrar por categoria. Use Ctrl+clique para selecionar varias."/>
+                        <ToggleButton Name="WPFSearchChipAll"             Content="Todos"               Style="{StaticResource FilterChipToggleStyle}" IsChecked="True"/>
+                        <ToggleButton Name="WPFSearchChipBrowsers"        Content="Navegadores"          Style="{StaticResource FilterChipToggleStyle}"/>
+                        <ToggleButton Name="WPFSearchChipCommunications"  Content="Comunicacao"    Style="{StaticResource FilterChipToggleStyle}"/>
+                        <ToggleButton Name="WPFSearchChipDevelopment"     Content="Desenvolvimento"       Style="{StaticResource FilterChipToggleStyle}"/>
+                        <ToggleButton Name="WPFSearchChipDocument"        Content="Documentos"          Style="{StaticResource FilterChipToggleStyle}"/>
+                        <ToggleButton Name="WPFSearchChipGames"           Content="Jogos"             Style="{StaticResource FilterChipToggleStyle}"/>
+                        <ToggleButton Name="WPFSearchChipMicrosoftTools"  Content="Ferramentas Microsoft"   Style="{StaticResource FilterChipToggleStyle}"/>
+                        <ToggleButton Name="WPFSearchChipMultimediaTools" Content="Multimidia"  Style="{StaticResource FilterChipToggleStyle}"/>
+                        <ToggleButton Name="WPFSearchChipProTools"        Content="Ferramentas avancadas"         Style="{StaticResource FilterChipToggleStyle}"/>
+                        <ToggleButton Name="WPFSearchChipSelfhostedTools" Content="Ferramentas proprias"  Style="{StaticResource FilterChipToggleStyle}"/>
+                        <ToggleButton Name="WPFSearchChipUtilities"       Content="Utilitarios"         Style="{StaticResource FilterChipToggleStyle}"/>
                     </WrapPanel>
 
                     <Grid Grid.Row="1" Margin="{DynamicResource TabContentMargin}">
@@ -19707,13 +19707,13 @@ $inputXML = @'
                                            TextWrapping="Wrap"
                                            MaxWidth="520"
                                            Margin="0,0,0,20"
-                                           Text="This can take several minutes. Progress is shown below."/>
+                                           Text="Isso pode levar alguns minutos. O progresso aparece abaixo."/>
                             </StackPanel>
                         </Grid>
                     </Grid>
                 </Grid>
             </TabItem>
-            <TabItem Header="Tweaks" Visibility="Collapsed" Name="WPFTab2">
+            <TabItem Header="Ajustes" Visibility="Collapsed" Name="WPFTab2">
                 <Grid>
                     <!-- Main content area with a ScrollViewer -->
                     <Grid.RowDefinitions>
@@ -19730,14 +19730,14 @@ $inputXML = @'
                             </Grid.RowDefinitions>
 
                             <StackPanel Background="Transparent" Orientation="Vertical" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Margin="5">
-                                <Label Content="Recommended Selections:" FontSize="{DynamicResource FontSize}" VerticalAlignment="Center" Margin="2"/>
+                                <Label Content="Selecoes recomendadas:" FontSize="{DynamicResource FontSize}" VerticalAlignment="Center" Margin="2"/>
                                 <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,2,0,0">
                                     <Button Name="WPFstandard" Content=" Standard " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
                                     <Button Name="WPFminimal" Content=" Minimal " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
-                                    <Button Name="WPFAdvanced" Content=" Advanced " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
-                                    <Button Name="WPFClearTweaksSelection" Content=" Clear " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
+                                    <Button Name="WPFAdvanced" Content="Advanced" Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
+                                    <Button Name="WPFClearTweaksSelection" Content=" Limpar " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
                                     <Button Name="WPFGetInstalledTweaks" Content=" Select Installed Tweaks " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
-                                    <Button Name="WPFAppxRemoval" Content=" AppX Removal " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
+                                    <Button Name="WPFAppxRemoval" Content="Remocao de AppX" Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
                                 </WrapPanel>
                             </StackPanel>
 
@@ -19825,18 +19825,18 @@ $inputXML = @'
                                        TextWrapping="Wrap"
                                        MaxWidth="520"
                                        Margin="0,0,0,20"
-                                       Text="This can take several minutes. Progress is shown below."/>
+                                       Text="Isso pode levar alguns minutos. O progresso aparece abaixo."/>
                         </StackPanel>
                     </Grid>
                 </Grid>
             </TabItem>
-            <TabItem Header="Config" Visibility="Collapsed" Name="WPFTab3">
+            <TabItem Header="Configuracao" Visibility="Collapsed" Name="WPFTab3">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="{DynamicResource TabContentMargin}">
                     <Grid Name="featurespanel" Grid.Row="1" Background="Transparent">
                     </Grid>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="Updates" Visibility="Collapsed" Name="WPFTab4">
+            <TabItem Header="Atualizacoes" Visibility="Collapsed" Name="WPFTab4">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="{DynamicResource TabContentMargin}">
                     <Grid Background="Transparent" MaxWidth="1250" HorizontalAlignment="Center">
                         <Grid.RowDefinitions>
@@ -19846,11 +19846,11 @@ $inputXML = @'
                         </Grid.RowDefinitions>
 
                         <StackPanel Grid.Row="0" Margin="10,10,10,14">
-                            <TextBlock Text="Windows Update Profiles"
+                            <TextBlock Text="Perfis do Windows Update"
                                        FontSize="24"
                                        FontWeight="Bold"
                                        Foreground="{DynamicResource MainForegroundColor}"/>
-                            <TextBlock Text="Choose how Windows receives updates. Each profile replaces the Windows Update settings managed by WinUtil."
+                            <TextBlock Text="Escolha como o Windows recebe atualizacoes. Cada perfil substitui as configuracoes gerenciadas pelo WinUtil."
                                        Margin="0,6,0,0"
                                        FontSize="13"
                                        TextWrapping="Wrap"
@@ -19874,17 +19874,17 @@ $inputXML = @'
                                                    FontSize="20"
                                                    FontWeight="Bold"
                                                    Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <TextBlock Text="Balanced security and stability"
+                                        <TextBlock Text="Equilibrio entre seguranca e estabilidade"
                                                    Margin="0,4,0,0"
                                                    FontSize="13"
                                                    Foreground="{DynamicResource MainForegroundColor}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Row="1">
-                                        <TextBlock Text="- Defers feature updates for 365 days" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <TextBlock Text="- Defers quality updates for 4 days" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <TextBlock Text="- Excludes drivers from quality updates" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <TextBlock Text="- Notifies when downloaded updates are ready to install" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <TextBlock Text="Available on Windows Pro, Enterprise, and Education editions."
+                                        <TextBlock Text="- Adia atualizacoes de recursos por 365 dias" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="- Adia atualizacoes de qualidade por 4 dias" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="- Exclui drivers das atualizacoes de qualidade" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="- Notifica quando atualizacoes baixadas estiverem prontas para instalar" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="Disponivel nas edicoes Windows Pro, Enterprise e Education."
                                                    FontSize="11"
                                                    FontStyle="Italic"
                                                    TextWrapping="Wrap"
@@ -19907,19 +19907,19 @@ $inputXML = @'
                                         <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
                                     <StackPanel Grid.Row="0" Margin="0,0,0,14">
-                                        <TextBlock Text="Windows Default"
+                                        <TextBlock Text="Standard do Windows"
                                                    FontSize="20"
                                                    FontWeight="Bold"
                                                    Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <TextBlock Text="Return control to Windows"
+                                        <TextBlock Text="Devolver o controle ao Windows"
                                                    Margin="0,4,0,0"
                                                    FontSize="13"
                                                    Foreground="{DynamicResource MainForegroundColor}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Row="1">
-                                        <TextBlock Text="- Removes Windows Update policies applied by WinUtil" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <TextBlock Text="- Restores update service startup settings" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <TextBlock Text="- Re-enables update scheduled tasks" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="- Remove as politicas do Windows Update aplicadas pelo WinUtil" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="- Restaura a inicializacao dos servicos de atualizacao" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="- Reativa as tarefas agendadas de atualizacao" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource MainForegroundColor}"/>
                                         <TextBlock Text="Use this to undo the Recommended or Disable profile."
                                                    FontSize="11"
                                                    FontStyle="Italic"
@@ -19928,7 +19928,7 @@ $inputXML = @'
                                     </StackPanel>
                                     <Button Name="WPFUpdatesdefault"
                                             Grid.Row="2"
-                                            Content="Restore Defaults"
+                                            Content="Restaurar padroes"
                                             FontSize="{DynamicResource ConfigTabButtonFontSize}"
                                             Margin="0,16,0,0"
                                             Padding="10"/>
@@ -19947,17 +19947,17 @@ $inputXML = @'
                                                    FontSize="20"
                                                    FontWeight="Bold"
                                                    Foreground="Red"/>
-                                        <TextBlock Text="Advanced use only"
+                                        <TextBlock Text="Somente para uso avancado"
                                                    Margin="0,4,0,0"
                                                    FontSize="13"
                                                    FontWeight="SemiBold"
                                                    Foreground="Red"/>
                                     </StackPanel>
                                     <StackPanel Grid.Row="1">
-                                        <TextBlock Text="- Disables automatic update policy" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <TextBlock Text="- Stops update services and scheduled tasks" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <TextBlock Text="- Clears downloaded update files" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource MainForegroundColor}"/>
-                                        <TextBlock Text="Security updates will not be installed while this profile is active."
+                                        <TextBlock Text="- Desativa a politica de atualizacao automatica" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="- Interrompe servicos e tarefas agendadas de atualizacao" TextWrapping="Wrap" Margin="0,0,0,7" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="- Remove os arquivos de atualizacao baixados" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource MainForegroundColor}"/>
+                                        <TextBlock Text="As atualizacoes de seguranca nao serao instaladas enquanto este perfil estiver ativo."
                                                    FontSize="11"
                                                    FontStyle="Italic"
                                                    TextWrapping="Wrap"
@@ -19975,7 +19975,7 @@ $inputXML = @'
                         </UniformGrid>
 
                         <Border Grid.Row="2" Style="{StaticResource BorderStyle}" Margin="8,14,8,8" Padding="12">
-                            <TextBlock Text="Changes apply system-wide. Restart Windows after switching profiles. Use Restore Defaults to undo WinUtil update policies."
+                            <TextBlock Text="Changes apply system-wide. Restart Windows after switching profiles. Use Restaurar padroes to undo WinUtil update policies."
                                        TextWrapping="Wrap"
                                        HorizontalAlignment="Center"
                                        Foreground="{DynamicResource MainForegroundColor}"/>
@@ -20010,7 +20010,7 @@ $inputXML = @'
                                 HorizontalAlignment="Right" VerticalAlignment="Center"
                                 Panel.ZIndex="1"
                                 AutomationProperties.Name="Previous Step"
-                                ToolTip="Back to the previous step">
+                                ToolTip="Voltar para a etapa anterior">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource HoverButtonStyle}">
                                     <Setter Property="Visibility" Value="Hidden"/>
@@ -20033,7 +20033,7 @@ $inputXML = @'
                                 HorizontalAlignment="Left" VerticalAlignment="Center"
                                 Panel.ZIndex="1"
                                 AutomationProperties.Name="Next Step"
-                                ToolTip="Forward to the next step">
+                                ToolTip="Avancar para a proxima etapa">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource HoverButtonStyle}">
                                     <Setter Property="Visibility" Value="Hidden"/>
@@ -20235,10 +20235,10 @@ $inputXML = @'
                             </TabControl.Resources>
 
                             <!-- ─── STEP 1 : Select Windows 11 ISO ─────────────── -->
-                            <TabItem Name="WPFWin11ISOSelectSection" Tag="&#xE958;" Header="1   Select ISO">
+                            <TabItem Name="WPFWin11ISOSelectSection" Tag="&#xE958;" Header="1   Selecionar ISO">
                                 <StackPanel Style="{StaticResource Win11StepColumn}">
                                     <TextBlock Text="&#xE958;" Style="{StaticResource Win11StepHero}"/>
-                                    <TextBlock Style="{StaticResource Win11StepTitle}" Text="Select your Windows 11 ISO"/>
+                                    <TextBlock Style="{StaticResource Win11StepTitle}" Text="Selecione a ISO do Windows 11"/>
                                     <TextBlock Style="{StaticResource Win11StepSubtitle}">
                                         Choose an official Windows 11 ISO downloaded from Microsoft. It will be
                                         mounted and checked before anything is changed.
@@ -20246,7 +20246,7 @@ $inputXML = @'
 
                                     <Border Style="{StaticResource Win11FormPanel}" Margin="0,0,0,16">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Win11StepLabel}" Text="ISO file"/>
+                                            <TextBlock Style="{StaticResource Win11StepLabel}" Text="Arquivo ISO"/>
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
@@ -20254,36 +20254,36 @@ $inputXML = @'
                                                 </Grid.ColumnDefinitions>
                                                 <TextBox Grid.Column="0"
                                                          Name="WPFWin11ISOPath"
-                                                         AutomationProperties.Name="ISO file"
+                                                         AutomationProperties.Name="Arquivo ISO"
                                                          IsReadOnly="True"
                                                          VerticalAlignment="Center"
                                                          VerticalContentAlignment="Center"
                                                          Height="34"
                                                          Padding="10,0"
                                                          Margin="0,0,12,0"
-                                                         Text="No ISO selected..."
+                                                         Text="Nenhuma ISO selecionada..."
                                                          Foreground="{DynamicResource MainForegroundColor}"
                                                          Background="{DynamicResource MainBackgroundColor}"/>
-                                                <Button Grid.Column="1" Name="WPFWin11ISOBrowseButton" MinWidth="130"
-                                                        Style="{StaticResource Win11StepButton}" Tag="&#xE8B7;" Content="Browse"/>
+                                                <Button Grid.Column="1" Name="WPFWin11ISOProcurarButton" MinWidth="130"
+                                                        Style="{StaticResource Win11StepButton}" Tag="&#xE8B7;" Content="Procurar"/>
                                             </Grid>
                                             <!-- Hidden rather than collapsed so picking an ISO does not shift the page -->
                                             <TextBlock Name="WPFWin11ISOFileInfo"
                                                        Style="{StaticResource Win11StepBody}"
                                                        Margin="0,10,0,0"
                                                        Visibility="Hidden"
-                                                       Text="File size:"/>
+                                                       Text="Tamanho do arquivo:"/>
                                         </StackPanel>
                                     </Border>
 
                                     <Button Name="WPFWin11ISOMountButton" Margin="0,0,0,20"
-                                            Style="{StaticResource Win11StepButton}" Tag="&#xE8FB;" Content="Mount &amp; Verify ISO"/>
+                                            Style="{StaticResource Win11StepButton}" Tag="&#xE8FB;" Content="Montar e verificar ISO"/>
 
                                     <Border Style="{StaticResource Win11InfoPanel}">
                                         <StackPanel>
                                             <TextBlock Style="{StaticResource Win11StepLabel}" Foreground="OrangeRed" Margin="0,0,0,10">
                                                 <Run FontFamily="Segoe MDL2 Assets" Text="&#xE7BA;"/>
-                                                <Run Text=" You must use an official Microsoft ISO"/>
+                                                <Run Text=" Use uma ISO oficial da Microsoft"/>
                                             </TextBlock>
                                             <TextBlock Style="{StaticResource Win11StepBody}">
                                                 Third-party, pre-modified, or unofficial images are not supported
@@ -20294,17 +20294,17 @@ $inputXML = @'
                                                 On the download page choose Windows 11, your language, and 64-bit (x64).
                                             </TextBlock>
                                             <Button Name="WPFWin11ISODownloadLink"
-                                                    Style="{StaticResource Win11StepButton}" Tag="&#xE8A7;" Content="Open Microsoft Download Page"/>
+                                                    Style="{StaticResource Win11StepButton}" Tag="&#xE8A7;" Content="Abrir pagina de download da Microsoft"/>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
                             </TabItem>
 
                             <!-- ─── STEP 2 : Modify install.wim ───────────────────── -->
-                            <TabItem Name="WPFWin11ISOModifySection" IsEnabled="False" Tag="&#xE713;" Header="2   Modify Image">
+                            <TabItem Name="WPFWin11ISOModifySection" IsEnabled="False" Tag="&#xE713;" Header="2   Modificar imagem">
                                 <StackPanel Style="{StaticResource Win11StepColumn}">
                                     <TextBlock Text="&#xE713;" Style="{StaticResource Win11StepHero}"/>
-                                    <TextBlock Style="{StaticResource Win11StepTitle}" Text="Modify the image"/>
+                                    <TextBlock Style="{StaticResource Win11StepTitle}" Text="Modificar a imagem"/>
                                     <TextBlock Style="{StaticResource Win11StepSubtitle}">
                                         Pick what goes into the image, then start. This takes several minutes
                                         depending on your hardware.
@@ -20324,10 +20324,10 @@ $inputXML = @'
                                                        VerticalAlignment="Center" Margin="12,0,0,0"/>
                                             <StackPanel Grid.Column="0" Orientation="Horizontal">
                                                 <TextBlock Text="&#xE958;" Style="{StaticResource Win11StepIcon}"/>
-                                                <TextBlock Style="{StaticResource Win11StepCaption}" Text="Mounted at"/>
+                                                <TextBlock Style="{StaticResource Win11StepCaption}" Text="Montada em"/>
                                                 <TextBlock Name="WPFWin11ISOMountDriveLetter" Style="{StaticResource Win11StepValue}"/>
                                                 <TextBlock Text="&#xE8A5;" Style="{StaticResource Win11StepIcon}" Margin="22,0,8,0"/>
-                                                <TextBlock Style="{StaticResource Win11StepCaption}" Text="Image file"/>
+                                                <TextBlock Style="{StaticResource Win11StepCaption}" Text="Arquivo de imagem"/>
                                                 <TextBlock Name="WPFWin11ISOImageFile" Style="{StaticResource Win11StepValue}"/>
                                             </StackPanel>
                                         </Grid>
@@ -20335,9 +20335,9 @@ $inputXML = @'
 
                                     <Border Style="{StaticResource Win11FormPanel}" Margin="0,0,0,16">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Win11StepLabel}" Text="Windows edition"/>
+                                            <TextBlock Style="{StaticResource Win11StepLabel}" Text="Edicao do Windows"/>
                                             <ComboBox Name="WPFWin11ISOEditionComboBox"
-                                                      AutomationProperties.Name="Windows edition"
+                                                      AutomationProperties.Name="Edicao do Windows"
                                                       FontSize="{DynamicResource FontSize}"
                                                       Foreground="{DynamicResource MainForegroundColor}"
                                                       Background="{DynamicResource MainBackgroundColor}"
@@ -20345,7 +20345,7 @@ $inputXML = @'
                                                       Height="34"
                                                       Margin="0,0,0,14"/>
                                             <CheckBox Name="WPFWin11ISOInjectDrivers"
-                                                      Content="Inject current system drivers"
+                                                      Content="Injetar drivers do sistema atual"
                                                       FontSize="{DynamicResource FontSize}"
                                                       Foreground="{DynamicResource MainForegroundColor}"
                                                       IsChecked="False"
@@ -20356,35 +20356,35 @@ $inputXML = @'
 
                                     <Button Name="WPFWin11ISOModifyButton" Margin="0,0,0,20"
                                             Style="{StaticResource Win11StepButton}" Tag="&#xE768;"
-                                            Content="Run Windows ISO Modification and Creator"/>
+                                            Content="Executar modificacao e criacao da ISO do Windows"/>
 
                                     <Border Style="{StaticResource Win11InfoPanel}">
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Win11StepLabel}" Margin="0,0,0,12" Text="What this does to the image"/>
+                                            <TextBlock Style="{StaticResource Win11StepLabel}" Margin="0,0,0,12" Text="O que sera alterado na imagem"/>
                                             <StackPanel Style="{StaticResource Win11SummaryRow}">
                                                 <TextBlock Text="&#xE74D;" Style="{StaticResource Win11SummaryIcon}"/>
                                                 <TextBlock Style="{StaticResource Win11StepBody}" Margin="0"
-                                                           Text="Removes the preinstalled apps and the OneDrive setup"/>
+                                                           Text="Remove aplicativos pre-instalados e a configuracao do OneDrive"/>
                                             </StackPanel>
                                             <StackPanel Style="{StaticResource Win11SummaryRow}">
                                                 <TextBlock Text="&#xE950;" Style="{StaticResource Win11SummaryIcon}"/>
                                                 <TextBlock Style="{StaticResource Win11StepBody}" Margin="0"
-                                                           Text="Bypasses the TPM, Secure Boot, CPU, RAM and storage checks"/>
+                                                           Text="Ignora verificacoes de TPM, Inicializacao Segura, CPU, memoria e armazenamento"/>
                                             </StackPanel>
                                             <StackPanel Style="{StaticResource Win11SummaryRow}">
                                                 <TextBlock Text="&#xE77B;" Style="{StaticResource Win11SummaryIcon}"/>
                                                 <TextBlock Style="{StaticResource Win11StepBody}" Margin="0"
-                                                           Text="Skips the Microsoft account screen so you can use a local account"/>
+                                                           Text="Ignora a tela da conta Microsoft para permitir uma conta local"/>
                                             </StackPanel>
                                             <StackPanel Style="{StaticResource Win11SummaryRow}">
                                                 <TextBlock Text="&#xE7EE;" Style="{StaticResource Win11SummaryIcon}"/>
                                                 <TextBlock Style="{StaticResource Win11StepBody}" Margin="0"
-                                                           Text="Turns off telemetry, Copilot, the chat icon and search box suggestions"/>
+                                                           Text="Desativa telemetria, Copilot, icone de conversa e sugestoes de pesquisa"/>
                                             </StackPanel>
                                             <StackPanel Style="{StaticResource Win11SummaryRow}" Margin="0">
                                                 <TextBlock Text="&#xE8EF;" Style="{StaticResource Win11SummaryIcon}"/>
                                                 <TextBlock Style="{StaticResource Win11StepBody}" Margin="0"
-                                                           Text="Pins the edition you picked above so Setup does not choose another one"/>
+                                                           Text="Define a edicao escolhida para que a instalacao nao selecione outra"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
@@ -20392,12 +20392,12 @@ $inputXML = @'
                             </TabItem>
 
                             <!-- ─── STEP 3 : Output Options ───────────────────────── -->
-                            <TabItem Name="WPFWin11ISOOutputSection" IsEnabled="False" Tag="&#xE88E;" Header="3   Output">
+                            <TabItem Name="WPFWin11ISOOutputSection" IsEnabled="False" Tag="&#xE88E;" Header="3   Resultado">
                                 <StackPanel Style="{StaticResource Win11StepColumn}">
                                     <TextBlock Text="&#xE88E;" Style="{StaticResource Win11StepHero}"/>
-                                    <TextBlock Style="{StaticResource Win11StepTitle}" Text="Your image is ready"/>
+                                    <TextBlock Style="{StaticResource Win11StepTitle}" Text="Sua imagem esta pronta"/>
                                     <TextBlock Style="{StaticResource Win11StepSubtitle}">
-                                        Save the modified image as an ISO file, or write it straight to a USB
+                                        Save the modified image as an Arquivo ISO, or write it straight to a USB
                                         drive you can boot from.
                                     </TextBlock>
 
@@ -20414,10 +20414,10 @@ $inputXML = @'
                                     </Border>
 
                                     <Button Name="WPFWin11ISOChooseISOButton" Margin="0,0,0,10"
-                                            Style="{StaticResource Win11StepButton}" Tag="&#xE74E;" Content="Save as an ISO File"/>
+                                            Style="{StaticResource Win11StepButton}" Tag="&#xE74E;" Content="Salvar como arquivo ISO"/>
                                     <Button Name="WPFWin11ISOChooseUSBButton" Foreground="OrangeRed"
                                             Style="{StaticResource Win11StepButton}" Tag="&#xE88E;"
-                                            Content="Write Directly to a USB Drive (ERASES DRIVE)"/>
+                                            Content="Gravar diretamente em um USB (APAGA A UNIDADE)"/>
 
                                     <Border Name="WPFWin11ISOOptionUSB"
                                             Style="{StaticResource Win11FormPanel}"
@@ -20425,9 +20425,9 @@ $inputXML = @'
                                             Margin="0,14,0,0">
                                         <StackPanel>
                                             <TextBlock Style="{StaticResource Win11StepBody}">
-                                                <Run FontWeight="Bold" Foreground="OrangeRed">!! All data on the selected USB drive will be permanently erased !!</Run>
+                                                <Run FontWeight="Bold" Foreground="OrangeRed">!! All data on the selected Unidade USB will be permanently erased !!</Run>
                                             </TextBlock>
-                                            <TextBlock Style="{StaticResource Win11StepLabel}" Text="USB drive"/>
+                                            <TextBlock Style="{StaticResource Win11StepLabel}" Text="Unidade USB"/>
                                             <Grid Margin="0,0,0,12">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
@@ -20435,17 +20435,17 @@ $inputXML = @'
                                                 </Grid.ColumnDefinitions>
                                                 <ComboBox Grid.Column="0"
                                                           Name="WPFWin11ISOUSBDriveComboBox"
-                                                          AutomationProperties.Name="USB drive"
+                                                          AutomationProperties.Name="Unidade USB"
                                                           Foreground="{DynamicResource MainForegroundColor}"
                                                           Background="{DynamicResource MainBackgroundColor}"
                                                           VerticalAlignment="Center"
                                                           Height="34"
                                                           Margin="0,0,12,0"/>
-                                                <Button Grid.Column="1" Name="WPFWin11ISORefreshUSBButton" MinWidth="130"
-                                                        Style="{StaticResource Win11StepButton}" Tag="&#xE895;" Content="Refresh"/>
+                                                <Button Grid.Column="1" Name="WPFWin11ISOAtualizarUSBButton" MinWidth="130"
+                                                        Style="{StaticResource Win11StepButton}" Tag="&#xE895;" Content="Atualizar"/>
                                             </Grid>
                                             <Button Name="WPFWin11ISOWriteUSBButton" Foreground="OrangeRed"
-                                                    Style="{StaticResource Win11StepButton}" Tag="&#xE7BA;" Content="Erase &amp; Write to USB"/>
+                                                    Style="{StaticResource Win11StepButton}" Tag="&#xE7BA;" Content="Apagar e gravar no USB"/>
                                         </StackPanel>
                                     </Border>
 
@@ -20453,11 +20453,11 @@ $inputXML = @'
                                             Margin="0,20,0,0" Padding="0,14,0,0">
                                         <StackPanel>
                                             <TextBlock Style="{StaticResource Win11StepSubtitle}" Margin="0,0,0,10"
-                                                       Text="Done with this image? Clear the temporary files and start again from step 1."/>
+                                                       Text="Done with this image? Limpar the temporary files and start again from step 1."/>
                                             <Button Name="WPFWin11ISOCleanResetButton"
                                                     HorizontalAlignment="Center" MinWidth="240"
-                                                    Style="{StaticResource Win11StepButton}" Tag="&#xE72C;" Content="Start Over"
-                                                    ToolTip="Delete the temporary working directory and go back to the first step"/>
+                                                    Style="{StaticResource Win11StepButton}" Tag="&#xE72C;" Content="Recomecar"
+                                                    ToolTip="Excluir os arquivos temporarios e voltar a primeira etapa"/>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -20524,10 +20524,10 @@ $inputXML = @'
                                     </TextBlock>
                                     <TextBlock Name="WPFWin11ISOWorkingLabel"
                                                Style="{StaticResource Win11StepTitle}"
-                                               Text="Working..."/>
+                                               Text="Processando..."/>
                                     <TextBlock Style="{StaticResource Win11StepSubtitle}"
                                                Margin="0"
-                                               Text="This can take several minutes. Progress is written to the status log."/>
+                                               Text="Isso pode levar alguns minutos. O progresso aparece no registro."/>
                                 </StackPanel>
                             </TabItem>
                         </TabControl>
@@ -20552,7 +20552,7 @@ $inputXML = @'
                                            Background="Transparent"
                                            Foreground="{DynamicResource LabelboxForegroundColor}"
                                            VerticalAlignment="Center"
-                                           Text="Status Log"/>
+                                           Text="Registro de status"/>
                             </StackPanel>
                             <Border Grid.Row="1"
                                     BorderBrush="{DynamicResource BorderColor}"
@@ -20563,7 +20563,7 @@ $inputXML = @'
                                      text wraps, and its drop shadow lands on the glyphs with no background
                                      here to sit under. -->
                                 <TextBox Name="WPFWin11ISOStatusLog"
-                                         AutomationProperties.Name="Status Log"
+                                         AutomationProperties.Name="Registro de status"
                                          IsReadOnly="True"
                                          TextWrapping="Wrap"
                                          TextAlignment="Left"
@@ -20575,7 +20575,7 @@ $inputXML = @'
                                          Foreground="{DynamicResource MainForegroundColor}"
                                          BorderThickness="0"
                                          Effect="{x:Null}"
-                                         Text="Ready. Please select a Windows 11 ISO to begin."/>
+                                         Text="Pronto. Selecione uma ISO do Windows 11 para comecar."/>
                             </Border>
                         </Grid>
                     </Border>
@@ -20598,12 +20598,12 @@ $inputXML = @'
                             </Grid.RowDefinitions>
 
                             <StackPanel Background="Transparent" Orientation="Vertical" Grid.Row="0" Grid.Column="0" Margin="5">
-                                <Label Content="Selections:" FontSize="{DynamicResource FontSize}" VerticalAlignment="Center" Margin="2"/>
+                                <Label Content="Selecoes:" FontSize="{DynamicResource FontSize}" VerticalAlignment="Center" Margin="2"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,2,0,0">
-                                    <Button Name="WPFDefaultAppxSelection" Content=" Default " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
+                                    <Button Name="WPFDefaultAppxSelection" Content=" Standard " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
                                     <Button Name="WPFGetInstalledAppx" Content=" Select Installed " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
                                     <Button Name="WPFSelectAllAppx" Content=" Select All " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
-                                    <Button Name="WPFClearAppxSelection" Content=" Clear Selection " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
+                                    <Button Name="WPFClearAppxSelection" Content=" Limpar Selection " Margin="2" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
                                 </StackPanel>
                             </StackPanel>
 
@@ -20615,7 +20615,7 @@ $inputXML = @'
                                     <TextBlock Padding="10" TextWrapping="Wrap" Foreground="{DynamicResource MainForegroundColor}">
                                         Note: Select the Windows AppX packages you wish to install or remove.
                                         <LineBreak/>'Install Selected' registers a local manifest for the current user when available, then falls back to the Microsoft Store.
-                                        <LineBreak/>'Remove Selected' removes packages for all users and stops new profiles from getting them by default.
+                                        <LineBreak/>'Remover selecionados' removes packages for all users and stops new profiles from getting them by default.
                                     </TextBlock>
                                 </WrapPanel>
                             </Border>
@@ -20626,7 +20626,7 @@ $inputXML = @'
                         <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                             <Button Name="WPFBackToTweaks" Content="Back to Tweaks" Margin="5" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
                             <Button Name="WPFInstallSelectedAppx" Content="Install Selected" Margin="5" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
-                            <Button Name="WPFRemoveSelectedAppx" Content="Remove Selected" Margin="5" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
+                            <Button Name="WPFRemoveSelectedAppx" Content="Remover selecionados" Margin="5" Width="{DynamicResource ButtonWidth}" Height="{DynamicResource ButtonHeight}"/>
                         </WrapPanel>
                     </Border>
                 </Grid>
@@ -20652,7 +20652,7 @@ $inputXML = @'
 $WinUtilAutounattendXml = @'
 <?xml version="1.0" encoding="utf-8"?>
 <unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
-    <!--https://schneegans.de/windows/unattend-generator/?LanguageMode=Interactive&ProcessorArchitecture=amd64&BypassRequirementsCheck=true&ComputerNameMode=Random&CompactOsMode=Default&TimeZoneMode=Implicit&PartitionMode=Interactive&DiskAssertionMode=Skip&WindowsEditionMode=Interactive&InstallFromMode=Automatic&PEMode=Default&UserAccountMode=InteractiveLocal&PasswordExpirationMode=Unlimited&LockoutMode=Default&HideFiles=Hidden&ClassicContextMenu=true&LaunchToThisPC=true&ShowEndTask=true&TaskbarSearch=Hide&TaskbarIconsMode=Empty&DisableWidgets=true&LeftTaskbar=true&HideTaskViewButton=true&StartTilesMode=Default&StartPinsMode=Empty&EnableLongPaths=true&HideEdgeFre=true&DisableEdgeStartupBoost=true&DeleteWindowsOld=true&EffectsMode=Default&DeleteEdgeDesktopIcon=true&DesktopIconsMode=Default&StartFoldersMode=Default&WifiMode=Skip&ExpressSettings=DisableAll&LockKeysMode=Configure&CapsLockInitial=Off&CapsLockBehavior=Toggle&NumLockInitial=On&NumLockBehavior=Toggle&ScrollLockInitial=Off&ScrollLockBehavior=Toggle&StickyKeysMode=Disabled&ColorMode=Custom&SystemColorTheme=Dark&AppsColorTheme=Dark&AccentColor=%230078d4&WallpaperMode=Default&LockScreenMode=Default&WdacMode=Skip&AppLockerMode=Skip-->
+    <!--https://schneegans.de/windows/unattend-generator/?LanguageMode=Interactive&ProcessorArchitecture=amd64&BypassRequirementsCheck=true&ComputerNameMode=Random&CompactOsMode=Default&TimeZoneMode=Implicit&PartitionMode=Interactive&DiskAssertionMode=Skip&WindowsEditionMode=Interactive&InstallFromMode=Automatic&PEMode=Default&UserAccountMode=InteractiveLocal&PasswordExpirationMode=Unlimited&LockoutMode=Default&HideFiles=Hidden&ClassicContextMenu=true&LaunchToThisPC=true&ShowEndTask=true&TaskbarSearch=Hide&TaskbarIconsMode=Empty&DisableWidgets=true&LeftTaskbar=true&HideTaskViewButton=true&StartTilesMode=Default&StartPinsMode=Empty&EnableLongPaths=true&HideEdgeFre=true&DisableEdgeStartupBoost=true&DeleteWindowsOld=true&EffectsMode=Default&DeleteEdgeDesktopIcon=true&DesktopIconsMode=Default&StartFoldersMode=Default&WifiMode=Skip&ExpressConfiguracoes=DisableAll&LockKeysMode=Configure&CapsLockInitial=Off&CapsLockBehavior=Toggle&NumLockInitial=On&NumLockBehavior=Toggle&ScrollLockInitial=Off&ScrollLockBehavior=Toggle&StickyKeysMode=Disabled&ColorMode=Custom&SystemColorTheme=Dark&AppsColorTheme=Dark&AccentColor=%230078d4&WallpaperMode=Default&LockScreenMode=Default&WdacMode=Skip&AppLockerMode=Skip-->
     <settings pass="offlineServicing"></settings>
     <settings pass="windowsPE">
         <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
@@ -20801,17 +20801,17 @@ End If
             &lt;RunLevel&gt;LeastPrivilege&lt;/RunLevel&gt;
         &lt;/Principal&gt;
     &lt;/Principals&gt;
-    &lt;Settings&gt;
+    &lt;Configuracoes&gt;
         &lt;MultipleInstancesPolicy&gt;IgnoreNew&lt;/MultipleInstancesPolicy&gt;
         &lt;DisallowStartIfOnBatteries&gt;false&lt;/DisallowStartIfOnBatteries&gt;
         &lt;StopIfGoingOnBatteries&gt;false&lt;/StopIfGoingOnBatteries&gt;
         &lt;AllowHardTerminate&gt;true&lt;/AllowHardTerminate&gt;
         &lt;StartWhenAvailable&gt;false&lt;/StartWhenAvailable&gt;
         &lt;RunOnlyIfNetworkAvailable&gt;false&lt;/RunOnlyIfNetworkAvailable&gt;
-        &lt;IdleSettings&gt;
+        &lt;IdleConfiguracoes&gt;
             &lt;StopOnIdleEnd&gt;true&lt;/StopOnIdleEnd&gt;
             &lt;RestartOnIdle&gt;false&lt;/RestartOnIdle&gt;
-        &lt;/IdleSettings&gt;
+        &lt;/IdleConfiguracoes&gt;
         &lt;AllowStartOnDemand&gt;true&lt;/AllowStartOnDemand&gt;
         &lt;Enabled&gt;true&lt;/Enabled&gt;
         &lt;Hidden&gt;false&lt;/Hidden&gt;
@@ -20819,7 +20819,7 @@ End If
         &lt;WakeToRun&gt;false&lt;/WakeToRun&gt;
         &lt;ExecutionTimeLimit&gt;PT72H&lt;/ExecutionTimeLimit&gt;
         &lt;Priority&gt;7&lt;/Priority&gt;
-    &lt;/Settings&gt;
+    &lt;/Configuracoes&gt;
     &lt;Actions Context="Author"&gt;
         &lt;Exec&gt;
             &lt;Command&gt;C:\Windows\System32\wscript.exe&lt;/Command&gt;
@@ -20986,14 +20986,14 @@ $scripts = @(
         &amp; 'C:\Windows\Setup\Scripts\SetColorTheme.ps1';
     };
     {
-        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested" /f;
-        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested" /v Enabled /t REG_DWORD /d 0 /f;
-        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.StartupApp" /f;
-        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.StartupApp" /v Enabled /t REG_DWORD /d 0 /f;
-        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Microsoft.SkyDrive.Desktop" /f;
-        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Microsoft.SkyDrive.Desktop" /v Enabled /t REG_DWORD /d 0 /f;
-        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.AccountHealth" /f;
-        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.AccountHealth" /v Enabled /t REG_DWORD /d 0 /f;
+        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Configuracoes\Windows.SystemToast.Suggested" /f;
+        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Configuracoes\Windows.SystemToast.Suggested" /v Enabled /t REG_DWORD /d 0 /f;
+        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Configuracoes\Windows.SystemToast.StartupApp" /f;
+        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Configuracoes\Windows.SystemToast.StartupApp" /v Enabled /t REG_DWORD /d 0 /f;
+        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Configuracoes\Microsoft.SkyDrive.Desktop" /f;
+        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Configuracoes\Microsoft.SkyDrive.Desktop" /v Enabled /t REG_DWORD /d 0 /f;
+        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Configuracoes\Windows.SystemToast.AccountHealth" /f;
+        reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Configuracoes\Windows.SystemToast.AccountHealth" /v Enabled /t REG_DWORD /d 0 /f;
     };
     {
         reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Start" /v AllAppsViewMode /t REG_DWORD /d 2 /f;
@@ -21051,7 +21051,7 @@ $scripts = @(
         }
     };
     {
-        reg.exe add "HKU\DefaultUser\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings" /v TaskbarEndTask /t REG_DWORD /d 1 /f;
+        reg.exe add "HKU\DefaultUser\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperConfiguracoes" /v TaskbarEndTask /t REG_DWORD /d 1 /f;
     };
     {
         reg.exe add "HKU\DefaultUser\Control Panel\Accessibility\StickyKeys" /v Flags /t REG_SZ /d 10 /f;
@@ -21195,25 +21195,16 @@ Restart-Computer -Force;
 
 '@
 Write-Host @"
-    CCCCCCCCCCCCCTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
- CCC::::::::::::CT:::::::::::::::::::::TT:::::::::::::::::::::T
-CC:::::::::::::::CT:::::::::::::::::::::TT:::::::::::::::::::::T
-C:::::CCCCCCCC::::CT:::::TT:::::::TT:::::TT:::::TT:::::::TT:::::T
-C:::::C       CCCCCCTTTTTT  T:::::T  TTTTTTTTTTTT  T:::::T  TTTTTT
-C:::::C                     T:::::T                T:::::T
-C:::::C                     T:::::T                T:::::T
-C:::::C                     T:::::T                T:::::T
-C:::::C                     T:::::T                T:::::T
-C:::::C                     T:::::T                T:::::T
-C:::::C                     T:::::T                T:::::T
-C:::::C       CCCCCC        T:::::T                T:::::T
-C:::::CCCCCCCC::::C      TT:::::::TT            TT:::::::TT
-CC:::::::::::::::C       T:::::::::T            T:::::::::T
-CCC::::::::::::C         T:::::::::T            T:::::::::T
-  CCCCCCCCCCCCC          TTTTTTTTTTT            TTTTTTTTTTT
+   GGGGGGGGGG        AAAAAAAAAA
+  GGG                AAA      AAA
+ GGG                 AAA      AAA
+ GGG     GGGGGGG     AAAAAAAAAAAA
+ GGG       GGG       AAA      AAA
+  GGG      GGG       AAA      AAA
+   GGGGGGGGGG        AAA      AAA
 
-====Chris Titus Tech=====
-=====Windows Toolbox=====
+      GUILHERME ALMAJID
+              GA
 "@
 
 Write-WinUtilLog -Message "WinUtil $($sync.version) on PowerShell $($PSVersionTable.PSVersion) ($($PSVersionTable.PSEdition)), $([Environment]::OSVersion.VersionString), process $PID."
@@ -21290,10 +21281,10 @@ if ($Preset -or $Config) {
         Write-Host "WinUtil could not complete the headless run: $($_.Exception.Message)" -ForegroundColor Red
         $headlessCode = 1
     } finally {
-        Close-WinUtilRunspacePool
+        Fechar-WinUtilRunspacePool
         [System.GC]::Collect()
         Remove-WinUtilTempScript
-        Close-WinUtilLog
+        Fechar-WinUtilLog
     }
 
     # An isolated elevated child and an explicit file launch own their process. The documented
@@ -21353,12 +21344,12 @@ $sync.Remove("UIRunspace")
 # the worker pool, so the pool cannot be closed until it is done.
 Wait-WinUtilRemainingWork
 
-Close-WinUtilRunspacePool
+Fechar-WinUtilRunspacePool
 [System.GC]::Collect()
 
 Remove-WinUtilTempScript
 Write-Host "Bye bye!" -ForegroundColor Cyan
-Close-WinUtilLog
+Fechar-WinUtilLog
 
 if ($uiFailed) {
     $global:LASTEXITCODE = 1
