@@ -2,7 +2,7 @@
 .NOTES
     Author         : GuilhermOS (LGAforTech)
     Site           : https://lgafortech.com.br/guilhermos.ps1
-    Base Project   : Chris Titus Tech WinUtil (@christitustech, @DeveloperDurp)
+# Base Project   : Chris Titus Tech WinUtil ($christitustech, $DeveloperDurp)
     Version        : 26.11.13-PTBR
 #>
 
